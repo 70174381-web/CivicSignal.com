@@ -1,0 +1,158 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --ink-navy: #162737;
+    --ink-navy-card: #1D3144;
+    --ink-navy-elevated: #233B52;
+    --slate-blue: #688CA5;
+    --slate-blue-text: #8EAEC6;
+    --signal-red: #E84855;
+    --signal-red-hover: #D63946;
+    --wave-teal: #48C3B5;
+    --wave-teal-hover: #36B4A6;
+    --cloud-white: #F7F9FB;
+    --charcoal: #222E3A;
+  }
+
+  html, body {
+    background-color: #FFFFFF;
+    color: #162737;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html.dark, body.dark {
+    background-color: #112030;
+    color: #F7F9FB;
+  }
+
+  [dir="rtl"] {
+    text-align: right;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Poppins', system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+}
+
+.font-poppins {
+  font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+}
+
+.font-inter {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+.font-sans {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+.font-heading {
+  font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+}
+
+.font-mono {
+  font-family: 'Space Mono', 'JetBrains Mono', monospace;
+}
+
+/* CivicSignal Brand Color Utilities */
+.bg-ink-navy {
+  background-color: #162737;
+}
+
+.bg-ink-navy-card {
+  background-color: #1D3144;
+}
+
+.bg-ink-navy-elevated {
+  background-color: #233B52;
+}
+
+.bg-slate-blue {
+  background-color: #688CA5;
+}
+
+.bg-signal-red {
+  background-color: #E84855;
+}
+
+.hover\:bg-signal-red-hover:hover {
+  background-color: #D63946;
+}
+
+.bg-wave-teal {
+  background-color: #48C3B5;
+}
+
+.bg-cloud-white {
+  background-color: #F7F9FB;
+}
+
+.text-ink-navy {
+  color: #162737;
+}
+
+.text-slate-blue {
+  color: #688CA5;
+}
+
+.text-slate-blue-light {
+  color: #8EAEC6;
+}
+
+.text-signal-red {
+  color: #E84855;
+}
+
+.text-wave-teal {
+  color: #48C3B5;
+}
+
+.text-cloud-white {
+  color: #F7F9FB;
+}
+
+.text-charcoal {
+  color: #222E3A;
+}
+
+.border-slate-blue-muted {
+  border-color: rgba(104, 140, 165, 0.2);
+}
+
+.border-slate-blue-active {
+  border-color: rgba(104, 140, 165, 0.4);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #162737;
+}
+
+html.light ::-webkit-scrollbar-track {
+  background: #F7F9FB;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #233B52;
+  border-radius: 9999px;
+}
+
+html.light ::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #688CA5;
+}
+
