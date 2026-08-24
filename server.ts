@@ -35,12 +35,35 @@ if (geminiApiKey) {
 // Utility: Sleep helper
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// List of fallback models in priority order according to gemini-api skill
+// Fast in-memory cache for repeated scans, feeds, and queries (10-minute TTL)
+const responseCache = new Map<string, { data: any; expiry: number }>();
+
+function getCached(key: string) {
+  const hit = responseCache.get(key);
+  if (hit && hit.expiry > Date.now()) {
+    return hit.data;
+  }
+  if (hit) {
+    responseCache.delete(key);
+  }
+  return null;
+}
+
+function setCache(key: string, data: any, ttlMs = 10 * 60 * 1000) {
+  responseCache.set(key, { data, expiry: Date.now() + ttlMs });
+  // Prevent unbounded memory growth
+  if (responseCache.size > 200) {
+    const firstKey = responseCache.keys().next().value;
+    if (firstKey) responseCache.delete(firstKey);
+  }
+}
+
+// List of fastest responsive fallback models
 const CANDIDATE_MODELS = [
-  'gemini-2.5-flash',
   'gemini-3.7-flash',
   'gemini-2.5-flash-lite',
   'gemini-flash-latest',
+  'gemini-2.5-flash',
 ];
 
 // --- 1. Schema Gemini must fill in for every agenda item ---
@@ -79,34 +102,43 @@ const agendaItemsSchema = {
 };
 
 /**
- * Robust AI generation helper with retry, model fallback, and timeout handling
+ * High-speed AI generation helper with zero-thinking-delay, fast fallback, and timeout racing
  */
 async function generateContentWithFallback(options: {
   contents: any;
   config?: any;
   maxRetries?: number;
   models?: string[];
+  timeoutMs?: number;
 }): Promise<string> {
   if (!aiClient) {
     throw new Error('No GEMINI_API_KEY available');
   }
 
-  const { contents, config, maxRetries = 1, models = CANDIDATE_MODELS } = options;
+  const { contents, config = {}, maxRetries = 0, models = CANDIDATE_MODELS, timeoutMs = 6500 } = options;
+  
+  // Disable thinking budget by default for lightning-fast sub-second responses
+  const optimizedConfig = {
+    thinkingConfig: { thinkingBudget: 0 },
+    ...config,
+  };
+
   let lastError: any = null;
 
   for (const model of models) {
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
-        if (attempt > 0) {
-          const delay = Math.min(300 * Math.pow(2, attempt - 1), 1000);
-          await sleep(delay);
-        }
+        const timeoutPromise = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error(`Timeout after ${timeoutMs}ms on ${model}`)), timeoutMs)
+        );
 
-        const response = await aiClient.models.generateContent({
+        const generatePromise = aiClient.models.generateContent({
           model,
           contents,
-          config,
+          config: optimizedConfig,
         });
+
+        const response: any = await Promise.race([generatePromise, timeoutPromise]);
 
         if (response && response.text) {
           return response.text;
@@ -114,13 +146,8 @@ async function generateContentWithFallback(options: {
       } catch (err: any) {
         lastError = err;
         const errMsg = err?.message || String(err);
-        const isUnavailable = errMsg.includes('503') || errMsg.includes('UNAVAILABLE') || errMsg.includes('high demand') || errMsg.includes('429') || errMsg.includes('RESOURCE_EXHAUSTED');
-        
-        // If the model is experiencing high demand (503), immediately failover to next model candidate
-        if (isUnavailable) {
-          console.warn(`[Model Failover] Model ${model} temporarily unavailable (503/429), attempting next candidate...`);
-          break;
-        }
+        console.warn(`[Fast Failover] Model ${model} failed (${errMsg}), switching to next candidate...`);
+        break; // Fast failover to next model
       }
     }
   }
@@ -1462,6 +1489,19 @@ app.post('/api/generate-feed', async (req, res) => {
     ? interests
     : ['housing_zoning', 'transit_streets', 'budget_taxes', 'parks_environment', 'schools_youth', 'public_safety', 'infrastructure_utilities'];
 
+  const cacheKey = `feed:${targetCountry}:${targetCity}:${targetNeighborhood}:${targetInterests.sort().join(',')}`;
+  const cachedFeed = getCached(cacheKey);
+  if (cachedFeed) {
+    return res.json({
+      success: true,
+      decisions: cachedFeed,
+      city: targetCity,
+      neighborhood: targetNeighborhood,
+      count: cachedFeed.length,
+      fromCache: true,
+    });
+  }
+
   const dateStr = new Date().toISOString().split('T')[0];
 
   try {
@@ -1475,10 +1515,10 @@ app.post('/api/generate-feed', async (req, res) => {
 - Resident's Selected Civic Topics: ${targetInterests.join(', ')}
 
 Guidelines:
-1. Use authentic, culturally accurate local governing bodies appropriate for "${targetCity}, ${targetCountry}" (e.g. for US: "${targetCity} City Council", "${targetCity} Planning Commission", "${targetCity} Board of Supervisors", "Department of Transportation"; for UK: "${targetCity} Borough Council"; for France: "Conseil Municipal de ${targetCity}"; for Canada: "${targetCity} City Council", etc.).
-2. Generate realistic docket / ordinance numbers using prefixes appropriate for "${targetCity}" (e.g. "${targetCity.substring(0, 3).toUpperCase()}-ORD-2026-...", "${targetCity.substring(0, 3).toUpperCase()}-RES-...").
-3. Make the location addresses and landmarks geographically realistic for "${targetNeighborhood}" and within 0.1 to 3.0 miles of "${targetAddress}".
-4. The summaries must be in clear, jargon-free plain English explaining what was decided or proposed, who is affected, financial cost, pros/cons, and how residents can participate.
+1. Use authentic, culturally accurate local governing bodies appropriate for "${targetCity}, ${targetCountry}".
+2. Generate realistic docket / ordinance numbers using prefixes appropriate for "${targetCity}".
+3. Make the location addresses and landmarks geographically realistic for "${targetNeighborhood}" within 0.1 to 3.0 miles of "${targetAddress}".
+4. The summaries must be in clear, jargon-free plain English.
 
 Return a valid JSON array of objects strictly matching this structure:
 [
@@ -1528,6 +1568,7 @@ Return ONLY the raw JSON array without markdown formatting.`;
         config: {
           responseMimeType: 'application/json',
         },
+        timeoutMs: 5000,
       });
 
       let decisions = [];
@@ -1539,6 +1580,7 @@ Return ONLY the raw JSON array without markdown formatting.`;
       }
 
       if (Array.isArray(decisions) && decisions.length > 0) {
+        setCache(cacheKey, decisions, 15 * 60 * 1000);
         return res.json({
           success: true,
           decisions,
