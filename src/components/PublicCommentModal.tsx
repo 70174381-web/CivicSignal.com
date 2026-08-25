@@ -8,7 +8,6 @@ import {
   Mic 
 } from 'lucide-react';
 import { CivicDecision, PublicCommentDraft } from '../types';
-import { useLanguage } from '../i18n/LanguageContext';
 
 interface PublicCommentModalProps {
   decision: CivicDecision | null;
@@ -21,7 +20,6 @@ export const PublicCommentModal: React.FC<PublicCommentModalProps> = ({
   residentAddress,
   onClose,
 }) => {
-  const { currentLanguage, t } = useLanguage();
   const [stance, setStance] = useState<string>('Strongly Support');
   const [residentNotes, setResidentNotes] = useState('');
   const [loading, setLoading] = useState(false);
@@ -32,7 +30,6 @@ export const PublicCommentModal: React.FC<PublicCommentModalProps> = ({
   if (!decision) return null;
 
   const handleGenerate = async () => {
-    if (!decision) return;
     setLoading(true);
     try {
       const res = await fetch('/api/draft-comment', {
@@ -43,7 +40,7 @@ export const PublicCommentModal: React.FC<PublicCommentModalProps> = ({
           stance,
           residentNotes,
           residentAddress,
-          language: currentLanguage.name,
+          language: 'English',
         }),
       });
       const data = await res.json();
@@ -82,10 +79,10 @@ export const PublicCommentModal: React.FC<PublicCommentModalProps> = ({
         <div className="p-5 border-b border-[#688CA5]/20 bg-[#F4F7F9] dark:bg-[#162737] flex items-center justify-between">
           <div>
             <h3 id="comment-modal-title" className="text-lg font-poppins font-bold flex items-center gap-2 text-[#162737] dark:text-[#F7F9FB]">
-              Citizen Testimony & Public Comment Generator
+              Draft Public Comment & Hearing Testimony
             </h3>
             <p className="text-xs font-inter text-[#536B82] dark:text-[#8EAEC6] mt-0.5">
-              Draft formal written comments or 2-minute podium testimony for {decision.governingBody}
+              Submit your perspective directly to the clerk and council members of {decision.governingBody}
             </p>
           </div>
           <button
@@ -104,13 +101,13 @@ export const PublicCommentModal: React.FC<PublicCommentModalProps> = ({
           <div className="p-4 bg-[#F4F7F9] dark:bg-[#162737] rounded-xl border border-[#688CA5]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div>
               <span className="font-poppins font-bold uppercase tracking-wider text-[#48C3B5] text-[10px] block">
-                Target Legislative Matter:
+                Target Legislative Matter
               </span>
               <div className="font-poppins font-bold text-[#162737] dark:text-[#F7F9FB] text-sm mt-0.5">
                 {decision.title}
               </div>
               <div className="text-[#536B82] dark:text-[#8EAEC6] text-[11px] mt-0.5">
-                Docket {decision.decisionNumber} • {decision.governingBody}
+                Docket #{decision.decisionNumber} • {decision.governingBody}
               </div>
             </div>
             {decision.publicCommentDeadline && (
@@ -124,14 +121,14 @@ export const PublicCommentModal: React.FC<PublicCommentModalProps> = ({
           <div className="space-y-4">
             <div>
               <label className="block font-poppins text-[11px] font-bold uppercase tracking-wider text-[#536B82] dark:text-[#8EAEC6] mb-2">
-                1. Select Your Position / Stance:
+                1. Select your stance
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
-                  { label: 'Strongly Support', activeCls: 'bg-[#162737] text-emerald-400 border-emerald-500' },
-                  { label: 'Support with Amendments', activeCls: 'bg-[#162737] text-[#48C3B5] border-[#48C3B5]' },
-                  { label: 'Oppose / Concern', activeCls: 'bg-[#162737] text-amber-400 border-amber-500' },
-                  { label: 'Strongly Oppose', activeCls: 'bg-[#162737] text-[#E84855] border-[#E84855]' },
+                  { label: 'Strongly Support', display: 'Strongly Support', activeCls: 'bg-[#162737] text-emerald-400 border-emerald-500' },
+                  { label: 'Support with Amendments', display: 'Amendments', activeCls: 'bg-[#162737] text-[#48C3B5] border-[#48C3B5]' },
+                  { label: 'Oppose / Concern', display: 'Concerns', activeCls: 'bg-[#162737] text-amber-400 border-amber-500' },
+                  { label: 'Strongly Oppose', display: 'Oppose', activeCls: 'bg-[#162737] text-[#E84855] border-[#E84855]' },
                 ].map((item) => (
                   <button
                     key={item.label}
@@ -143,7 +140,7 @@ export const PublicCommentModal: React.FC<PublicCommentModalProps> = ({
                         : 'bg-[#162737] text-[#8EAEC6] border-[#304B65] hover:bg-[#233B52] hover:text-[#F7F9FB]'
                     }`}
                   >
-                    {item.label}
+                    {item.display}
                   </button>
                 ))}
               </div>
@@ -151,7 +148,7 @@ export const PublicCommentModal: React.FC<PublicCommentModalProps> = ({
 
             <div>
               <label className="block font-poppins text-[11px] font-bold uppercase tracking-wider text-[#536B82] dark:text-[#8EAEC6] mb-1.5">
-                2. Personal Perspective or Specific Neighborhood Notes (Optional):
+                2. Your perspective or questions (optional)
               </label>
               <textarea
                 value={residentNotes}
@@ -171,7 +168,7 @@ export const PublicCommentModal: React.FC<PublicCommentModalProps> = ({
               className="w-full py-3 bg-[#E84855] hover:bg-[#D63946] disabled:opacity-50 text-white font-poppins text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-[#E84855]/25"
             >
               <Sparkles className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              <span>{loading ? `Drafting in ${currentLanguage.name}...` : `Generate Public Testimony (${currentLanguage.name})`}</span>
+              <span>{loading ? 'Drafting Official Testimony...' : 'Draft Official Testimony'}</span>
             </button>
           </div>
 
@@ -182,7 +179,7 @@ export const PublicCommentModal: React.FC<PublicCommentModalProps> = ({
                 <div className="flex items-center gap-2">
                   <Mail className="w-4 h-4 text-[#48C3B5]" />
                   <span className="font-poppins text-xs font-bold uppercase tracking-wider text-[#162737] dark:text-[#F7F9FB]">
-                    Official Written Submission Draft
+                    Official Submission Draft
                   </span>
                 </div>
                 <div className="text-xs text-[#536B82] dark:text-[#8EAEC6]">
@@ -202,7 +199,7 @@ export const PublicCommentModal: React.FC<PublicCommentModalProps> = ({
                     className="text-[10px] font-poppins font-bold uppercase text-[#48C3B5] hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     {copiedSubject ? <Check className="w-3 h-3 text-[#48C3B5]" /> : <Copy className="w-3 h-3" />}
-                    <span>{copiedSubject ? 'Copied' : 'Copy Subject'}</span>
+                    <span>{copiedSubject ? 'Copied!' : 'Copy Subject'}</span>
                   </button>
                 </div>
                 <div className="p-2.5 bg-white dark:bg-[#1D3144] rounded-lg border border-[#688CA5]/30 text-xs font-mono text-[#162737] dark:text-[#F7F9FB] font-bold">
@@ -222,7 +219,7 @@ export const PublicCommentModal: React.FC<PublicCommentModalProps> = ({
                     className="text-[10px] font-poppins font-bold uppercase text-[#48C3B5] hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     {copiedBody ? <Check className="w-3 h-3 text-[#48C3B5]" /> : <Copy className="w-3 h-3" />}
-                    <span>{copiedBody ? 'Copied' : 'Copy Body'}</span>
+                    <span>{copiedBody ? 'Copied!' : 'Copy Body'}</span>
                   </button>
                 </div>
                 <div className="p-3.5 bg-white dark:bg-[#1D3144] rounded-lg border border-[#688CA5]/30 text-xs sm:text-sm font-inter text-[#162737] dark:text-[#F7F9FB] leading-relaxed whitespace-pre-wrap font-normal">
@@ -235,7 +232,7 @@ export const PublicCommentModal: React.FC<PublicCommentModalProps> = ({
                 <div className="p-3.5 bg-white dark:bg-[#1D3144] rounded-lg border border-[#E84855]/30 space-y-2">
                   <div className="flex items-center gap-2 text-[#E84855] text-xs font-poppins font-bold uppercase tracking-wider">
                     <Mic className="w-4 h-4" />
-                    <span>2-Minute Podium Talking Points (Public Hearing)</span>
+                    <span>2-Minute Podium Talking Points</span>
                   </div>
                   <ul className="space-y-1 font-inter text-xs text-[#162737] dark:text-[#F7F9FB]">
                     {draft.talkingPoints.map((point, idx) => (

@@ -6,7 +6,6 @@ import {
   Send
 } from 'lucide-react';
 import { CivicDecision, UserCivicProfile } from '../types';
-import { useLanguage } from '../i18n/LanguageContext';
 
 interface CivicProximityMapProps {
   profile: UserCivicProfile;
@@ -21,7 +20,6 @@ export const CivicProximityMap: React.FC<CivicProximityMapProps> = ({
   onSelectDecision,
   onOpenDraftComment,
 }) => {
-  const { t } = useLanguage();
   const [selectedPinId, setSelectedPinId] = useState<string | null>(
     decisions.length > 0 ? decisions[0].id : null
   );
@@ -46,13 +44,13 @@ export const CivicProximityMap: React.FC<CivicProximityMapProps> = ({
         <div className="p-5 sm:p-6 border-b border-[#688CA5]/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-[#F4F7F9] dark:bg-[#162737]">
           <div>
             <span className="font-poppins text-[10px] font-bold uppercase tracking-wider text-[#48C3B5] block mb-1">
-              {t('viewProximityMap')}
+              Interactive Proximity Map
             </span>
             <h2 className="text-xl sm:text-2xl font-poppins font-bold text-[#162737] dark:text-[#F7F9FB] flex items-center gap-2">
-              Civic Impact Proximity Radar
+              Civic Proximity Radar
             </h2>
             <p className="text-xs font-inter text-[#536B82] dark:text-[#8EAEC6] mt-1 font-normal">
-              Visualizing verified council votes and zoning actions centered around{' '}
+              Tracking municipal agenda items relative to{' '}
               <strong className="text-[#162737] dark:text-[#F7F9FB] font-semibold">{profile.address || profile.neighborhood || profile.city}</strong>
             </p>
           </div>
@@ -135,7 +133,7 @@ export const CivicProximityMap: React.FC<CivicProximityMapProps> = ({
                     <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/pin:block whitespace-nowrap z-50 pointer-events-none">
                       <div className="bg-[#162737] text-white border border-[#48C3B5]/40 text-[11px] font-inter px-3 py-1.5 rounded-xl shadow-2xl">
                         <div className="font-bold max-w-[180px] truncate">{decision.title}</div>
-                        <div className="text-[#48C3B5] font-medium">{decision.location.distanceMiles} mi away</div>
+                        <div className="text-[#48C3B5] font-medium">{decision.location.distanceMiles} miles away</div>
                       </div>
                     </div>
                   </button>
@@ -150,10 +148,10 @@ export const CivicProximityMap: React.FC<CivicProximityMapProps> = ({
               <div className="space-y-4">
                 <div className="flex items-center justify-between border-b border-[#688CA5]/20 pb-3.5">
                   <span className="text-[11px] font-mono font-bold bg-[#162737] text-[#48C3B5] px-3 py-1 rounded-lg border border-[#304B65] shadow-xs">
-                    Docket {selectedDecision.decisionNumber}
+                    Docket #{selectedDecision.decisionNumber}
                   </span>
                   <span className="text-xs font-inter font-semibold text-[#E84855] bg-[#162737] px-2.5 py-1 rounded-lg border border-[#E84855]/40 shadow-xs">
-                    {selectedDecision.location.distanceMiles} {t('milesAway')}
+                    {selectedDecision.location.distanceMiles} miles away
                   </span>
                 </div>
 
@@ -179,7 +177,7 @@ export const CivicProximityMap: React.FC<CivicProximityMapProps> = ({
 
                 <div className="p-3.5 bg-[#F4F7F9] dark:bg-[#162737] rounded-xl border-l-4 border-[#48C3B5] border border-[#688CA5]/20 text-xs space-y-1">
                   <span className="font-poppins text-[10px] font-bold uppercase tracking-wider text-[#48C3B5] block">
-                    {t('whoIsAffected')}
+                    Who Is Affected
                   </span>
                   <p className="text-[#162737] dark:text-[#F7F9FB] font-inter font-medium">
                     {selectedDecision.impactHighlights.whoIsAffected}
@@ -189,7 +187,7 @@ export const CivicProximityMap: React.FC<CivicProximityMapProps> = ({
                 {selectedDecision.impactHighlights.actionRequired && (
                   <div className="p-3.5 bg-[#F4F7F9] dark:bg-[#162737] rounded-xl border border-[#48C3B5]/40 text-xs font-inter text-[#162737] dark:text-[#F7F9FB]">
                     <strong className="font-poppins uppercase text-[10px] font-bold tracking-wider block mb-0.5 text-[#48C3B5]">
-                      {t('residentActionRequired')}
+                      Resident Action Required
                     </strong>
                     {selectedDecision.impactHighlights.actionRequired}
                   </div>
@@ -197,7 +195,7 @@ export const CivicProximityMap: React.FC<CivicProximityMapProps> = ({
               </div>
             ) : (
               <div className="text-center py-12 text-[#536B82] dark:text-[#8EAEC6] font-inter text-sm">
-                No decision currently selected. Click a pin on the radar map to view details.
+                No decision selected.
               </div>
             )}
 
@@ -209,16 +207,15 @@ export const CivicProximityMap: React.FC<CivicProximityMapProps> = ({
                   className="px-4 py-2.5 bg-[#162737] hover:bg-[#233B52] text-[#E84855] rounded-xl border border-[#E84855]/40 font-poppins text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
                 >
                   <Send className="w-4 h-4 text-[#E84855]" />
-                  <span>{t('btnDraftComment')}</span>
+                  <span>Draft Public Comment</span>
                 </button>
 
-                {/* Primary Button: Signal Red */}
                 <button
                   type="button"
                   onClick={() => onSelectDecision(selectedDecision)}
                   className="px-5 py-2.5 bg-[#E84855] hover:bg-[#D63946] text-white rounded-xl font-poppins text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 shadow-md hover:scale-[1.02] active:scale-[0.98]"
                 >
-                  <span>{t('btnFullDocket')}</span>
+                  <span>Full Docket View</span>
                   <ExternalLink className="w-4 h-4" />
                 </button>
               </div>

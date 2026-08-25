@@ -7,7 +7,6 @@ import {
   Building2 
 } from 'lucide-react';
 import { CivicDecision, ChatMessage } from '../types';
-import { useLanguage } from '../i18n/LanguageContext';
 
 interface AskAiModalProps {
   decision: CivicDecision | null;
@@ -20,7 +19,6 @@ export const AskAiModal: React.FC<AskAiModalProps> = ({
   residentAddress,
   onClose,
 }) => {
-  const { currentLanguage, t } = useLanguage();
   const [inputQuestion, setInputQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -32,13 +30,13 @@ export const AskAiModal: React.FC<AskAiModalProps> = ({
         {
           id: `init-${decision.id}`,
           sender: 'assistant',
-          text: `Hello! I'm your Civic Intelligence Assistant. I have indexed **${decision.title}** (Docket ${decision.decisionNumber}) from **${decision.governingBody}**.\n\nAsk me anything about how this affects your property, municipal taxes, neighborhood commute, or how to register for upcoming public hearings. You can ask in ${currentLanguage.name} (${currentLanguage.nativeName}) or any language.`,
+          text: `Hello! I'm your Civic Intelligence Assistant. I have indexed **${decision.title}** (Docket #${decision.decisionNumber}) from **${decision.governingBody}**.\n\nAsk me anything about how this affects your property, municipal taxes, neighborhood commute, or how to register for upcoming public hearings.`,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
       ]);
       setInputQuestion('');
     }
-  }, [decision, currentLanguage]);
+  }, [decision?.id]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -76,7 +74,7 @@ export const AskAiModal: React.FC<AskAiModalProps> = ({
           decision,
           question: q.trim(),
           residentAddress,
-          language: currentLanguage.name,
+          language: 'English',
         }),
       });
 
@@ -120,10 +118,10 @@ export const AskAiModal: React.FC<AskAiModalProps> = ({
             </div>
             <div>
               <h3 id="ask-ai-modal-title" className="text-base font-poppins font-bold flex items-center gap-2 text-[#162737] dark:text-[#F7F9FB]">
-                Civic Q&A Intelligence Desk
+                Civic Intelligence Q&A
               </h3>
               <p className="text-xs font-inter text-[#536B82] dark:text-[#8EAEC6] line-clamp-1">
-                Grounded in Docket {decision.decisionNumber}: {decision.title}
+                Grounded in Docket #{decision.decisionNumber}: {decision.title}
               </p>
             </div>
           </div>
@@ -176,7 +174,7 @@ export const AskAiModal: React.FC<AskAiModalProps> = ({
           {loading && (
             <div className="flex items-center gap-2 p-3 bg-[#162737] rounded-xl border border-[#304B65] max-w-[200px] text-xs font-inter text-[#48C3B5] shadow-xs">
               <Sparkles className="w-4 h-4 text-[#48C3B5] animate-spin" />
-              <span>Analyzing docket...</span>
+              <span>Analyzing public docket...</span>
             </div>
           )}
           <div ref={messagesEndRef} />
@@ -209,7 +207,7 @@ export const AskAiModal: React.FC<AskAiModalProps> = ({
             type="text"
             value={inputQuestion}
             onChange={(e) => setInputQuestion(e.target.value)}
-            placeholder={`Ask a question in ${currentLanguage.name} or English...`}
+            placeholder="Type your question about this decision..."
             disabled={loading}
             className="flex-1 bg-white dark:bg-[#1D3144] text-[#162737] dark:text-[#F7F9FB] placeholder-[#688CA5] text-xs sm:text-sm px-4 py-2.5 rounded-xl border border-[#688CA5]/30 focus:border-[#48C3B5] focus:outline-hidden"
           />

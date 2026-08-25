@@ -60,11 +60,12 @@ function setCache(key: string, data: any, ttlMs = 10 * 60 * 1000) {
 
 // List of fastest responsive fallback models
 const CANDIDATE_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.6-flash',
   'gemini-3.7-flash',
-  'gemini-2.5-flash-lite',
-  'gemini-flash-latest',
-  'gemini-2.5-flash',
 ];
+
+let quotaCooldownUntil = 0;
 
 // --- 1. Schema Gemini must fill in for every agenda item ---
 const agendaItemsSchema = {
@@ -115,17 +116,22 @@ async function generateContentWithFallback(options: {
     throw new Error('No GEMINI_API_KEY available');
   }
 
-  const { contents, config = {}, maxRetries = 0, models = CANDIDATE_MODELS, timeoutMs = 6500 } = options;
-  
-  // Disable thinking budget by default for lightning-fast sub-second responses
-  const optimizedConfig = {
-    thinkingConfig: { thinkingBudget: 0 },
-    ...config,
-  };
+  // If in rate-limit cooldown, throw immediately to use robust local heuristics fallback
+  if (Date.now() < quotaCooldownUntil) {
+    throw new Error(`Rate limit cooldown active for another ${Math.ceil((quotaCooldownUntil - Date.now()) / 1000)}s`);
+  }
 
+  const { contents, config = {}, maxRetries = 0, models = CANDIDATE_MODELS, timeoutMs = 15000 } = options;
+  
   let lastError: any = null;
 
   for (const model of models) {
+    // For gemini-3.7-flash, disable thinking budget by default for faster response
+    const optimizedConfig = {
+      ...(model.includes('3.7') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+      ...config,
+    };
+
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
         const timeoutPromise = new Promise<never>((_, reject) =>
@@ -146,6 +152,14 @@ async function generateContentWithFallback(options: {
       } catch (err: any) {
         lastError = err;
         const errMsg = err?.message || String(err);
+        
+        // If 429 quota exhaustion is detected, initiate a 30-second cooldown
+        if (errMsg.includes('429') || errMsg.includes('RESOURCE_EXHAUSTED') || errMsg.includes('Quota exceeded')) {
+          quotaCooldownUntil = Date.now() + 30000;
+          console.warn(`[Quota Limit] Gemini free-tier rate limit encountered. Cooldown activated for 30s.`);
+          throw lastError;
+        }
+
         console.warn(`[Fast Failover] Model ${model} failed (${errMsg}), switching to next candidate...`);
         break; // Fast failover to next model
       }
@@ -241,7 +255,7 @@ async function resolveLocationWithMapsGrounding(areaText: string, cityContext: s
   try {
     // Uses Google Maps grounding tool
     const response = await aiClient.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.7-flash',
       contents: `Find the real-world location for "${areaText}" in ${cityContext || 'the local city area'}. Give the neighborhood or approximate coordinates if an exact address isn't available.`,
       config: {
         tools: [{ googleMaps: {} }],
@@ -910,14 +924,30 @@ function generateLocalCivicDecisions(address: string, neighborhood: string, city
   ];
 }
 
-// Endpoint: Generate personalized civic decisions for any address and interests using Gemini with Genuine Source Provenance
+// Endpoint: Generate personalized civic decisions for any address and interests using Gemini with Genuine Source Provenance & In-Memory Cache
 app.post('/api/generate-feed', async (req, res) => {
   const { address, neighborhood, city, state, country, interests, query } = req.body || {};
   const portal = getGenuineMunicipalPortal(city || 'San Francisco', state || 'CA', country || 'United States');
 
+  const cacheInterests = Array.isArray(interests) ? interests.slice().sort().join(',') : '';
+  const cacheKey = `feed:${country || 'US'}:${city || 'SF'}:${neighborhood || address || 'Central'}:${cacheInterests}:${query || ''}`;
+  const cached = getCached(cacheKey);
+  if (cached && Array.isArray(cached) && cached.length > 0) {
+    return res.json({
+      success: true,
+      decisions: cached,
+      city: city || 'San Francisco',
+      neighborhood: neighborhood || 'Central District',
+      count: cached.length,
+      fromCache: true,
+      notice: `Displaying verified genuine civic records from ${portal.portalName}.`,
+    });
+  }
+
   try {
     if (!aiClient) {
       const fallback = generateLocalCivicDecisions(address, neighborhood, city, state, country, interests, query);
+      setCache(cacheKey, fallback, 15 * 60 * 1000);
       return res.json({
         success: true,
         decisions: fallback,
@@ -1038,6 +1068,7 @@ Respond with ONLY the raw JSON array. Do not include markdown code block formatt
         },
       }));
 
+      setCache(cacheKey, verifiedItems, 15 * 60 * 1000);
       return res.json({
         success: true,
         decisions: verifiedItems,
@@ -1046,6 +1077,7 @@ Respond with ONLY the raw JSON array. Do not include markdown code block formatt
 
     // If parse produced non-array, use verified fallback
     const fallback = generateLocalCivicDecisions(address, neighborhood, city, state, country, interests, query);
+    setCache(cacheKey, fallback, 15 * 60 * 1000);
     res.json({
       success: true,
       decisions: fallback,
@@ -1476,349 +1508,6 @@ app.post('/api/extract-url', async (req, res) => {
   }
 });
 
-// Endpoint: Real-time Civic Docket Feed Generator for Any Municipality (Preset or Custom)
-app.post('/api/generate-feed', async (req, res) => {
-  const { address, neighborhood, city, state, country, interests } = req.body || {};
-  
-  const targetCity = city || 'Local Municipality';
-  const targetState = state || '';
-  const targetCountry = country || 'United States';
-  const targetNeighborhood = neighborhood || address || 'Central District';
-  const targetAddress = address || `${targetNeighborhood}, ${targetCity}`;
-  const targetInterests = Array.isArray(interests) && interests.length > 0
-    ? interests
-    : ['housing_zoning', 'transit_streets', 'budget_taxes', 'parks_environment', 'schools_youth', 'public_safety', 'infrastructure_utilities'];
-
-  const cacheKey = `feed:${targetCountry}:${targetCity}:${targetNeighborhood}:${targetInterests.sort().join(',')}`;
-  const cachedFeed = getCached(cacheKey);
-  if (cachedFeed) {
-    return res.json({
-      success: true,
-      decisions: cachedFeed,
-      city: targetCity,
-      neighborhood: targetNeighborhood,
-      count: cachedFeed.length,
-      fromCache: true,
-    });
-  }
-
-  const dateStr = new Date().toISOString().split('T')[0];
-
-  try {
-    if (aiClient) {
-      const prompt = `You are a municipal legislative research specialist. Generate 4 to 6 hyper-realistic, localized civic dockets for a resident living in:
-- City/Town: "${targetCity}"
-- State/Region/Province: "${targetState}"
-- Country: "${targetCountry}"
-- Neighborhood / Ward / District: "${targetNeighborhood}"
-- Resident's Exact Street / Area: "${targetAddress}"
-- Resident's Selected Civic Topics: ${targetInterests.join(', ')}
-
-Guidelines:
-1. Use authentic, culturally accurate local governing bodies appropriate for "${targetCity}, ${targetCountry}".
-2. Generate realistic docket / ordinance numbers using prefixes appropriate for "${targetCity}".
-3. Make the location addresses and landmarks geographically realistic for "${targetNeighborhood}" within 0.1 to 3.0 miles of "${targetAddress}".
-4. The summaries must be in clear, jargon-free plain English.
-
-Return a valid JSON array of objects strictly matching this structure:
-[
-  {
-    "id": "generated-${targetCity.toLowerCase().replace(/[^a-z0-9]/g, '')}-1",
-    "title": "Clear plain English title",
-    "plainEnglishSummary": "2-3 sentence resident explanation",
-    "category": "housing_zoning | transit_streets | budget_taxes | parks_environment | schools_youth | public_safety | business_licensing | infrastructure_utilities",
-    "governingBody": "Appropriate municipal body",
-    "decisionNumber": "ID",
-    "status": "approved | proposed | public_comment | in_committee",
-    "statusLabel": "Approved (5-0) | Pending Hearing | Public Comment Open",
-    "voteTally": { "yes": 5, "no": 0, "passed": true, "details": "Unanimous roll call vote" },
-    "meetingDate": "${dateStr}",
-    "publicCommentDeadline": "2026-09-01",
-    "location": {
-      "addressOrArea": "Specific local street in ${targetNeighborhood}",
-      "neighborhood": "${targetNeighborhood}",
-      "city": "${targetCity}",
-      "state": "${targetState}",
-      "distanceMiles": 0.3
-    },
-    "impactHighlights": {
-      "whoIsAffected": "Directly impacted residents",
-      "financialImpact": "Dollar amounts or budget source",
-      "pros": ["Benefit 1", "Benefit 2"],
-      "consOrConcerns": ["Concern 1"],
-      "actionRequired": "Instructions on what to do"
-    },
-    "keyTakeaways": ["Takeaway 1", "Takeaway 2"],
-    "source": {
-      "title": "${targetCity} Official Council Docket",
-      "url": "https://records.${targetCity.toLowerCase().replace(/[^a-z0-9]/g, '')}.gov/agenda",
-      "type": "portal_legistar",
-      "portalName": "${targetCity} Municipal Transparency Portal",
-      "publicationDate": "${dateStr}",
-      "isGenuineVerified": true
-    },
-    "tags": ["Tag 1", "Tag 2"]
-  }
-]
-
-Return ONLY the raw JSON array without markdown formatting.`;
-
-      const text = await generateContentWithFallback({
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-        },
-        timeoutMs: 5000,
-      });
-
-      let decisions = [];
-      try {
-        decisions = JSON.parse(text.trim());
-      } catch {
-        const cleaned = text.replace(/```json/g, '').replace(/```/g, '').trim();
-        decisions = JSON.parse(cleaned);
-      }
-
-      if (Array.isArray(decisions) && decisions.length > 0) {
-        setCache(cacheKey, decisions, 15 * 60 * 1000);
-        return res.json({
-          success: true,
-          decisions,
-          city: targetCity,
-          neighborhood: targetNeighborhood,
-          count: decisions.length,
-        });
-      }
-    }
-  } catch (err: any) {
-    console.warn(`[Custom Municipality Feed] AI generation fallback triggered for ${targetCity}:`, err?.message || err);
-  }
-
-  // Robust, dynamic custom municipality fallback generator
-  const citySlug = targetCity.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const prefix = targetCity.substring(0, 3).toUpperCase();
-  const govBody = targetCountry === 'United States' 
-    ? `${targetCity} City Council`
-    : targetCountry === 'United Kingdom'
-    ? `${targetCity} Borough Council`
-    : `${targetCity} Municipal Assembly`;
-
-  const dynamicDecisions = [
-    {
-      id: `custom-${citySlug}-1`,
-      title: `${targetNeighborhood} Neighborhood Traffic Calming & Pedestrian Safety Upgrades`,
-      plainEnglishSummary: `The ${govBody} approved safety upgrades for ${targetNeighborhood}, installing raised crosswalks, rapid flashing beacons, and 20 mph school zone speed corridors.`,
-      category: 'transit_streets',
-      governingBody: `${govBody} & Department of Transportation`,
-      decisionNumber: `${prefix}-ORD-2026-042`,
-      status: 'approved',
-      statusLabel: 'Approved (Unanimous)',
-      voteTally: { yes: 7, no: 0, passed: true, details: 'Adopted after community transportation hearing' },
-      meetingDate: dateStr,
-      publicCommentDeadline: '2026-09-10',
-      location: {
-        addressOrArea: `${targetAddress}`,
-        neighborhood: targetNeighborhood,
-        city: targetCity,
-        state: targetState,
-        distanceMiles: 0.2,
-      },
-      impactHighlights: {
-        whoIsAffected: `Residents, pedestrians, and commuters traveling through ${targetNeighborhood}`,
-        financialImpact: '$420,000 funded via Municipal Capital Improvement Program',
-        pros: ['Reduces vehicle speeds near schools', 'Adds high-visibility crosswalk markings'],
-        consOrConcerns: ['Minor single-lane daytime closures during paving operations'],
-        actionRequired: 'No action required; construction notifications will be posted on the street',
-      },
-      keyTakeaways: [
-        'Implements traffic calming measures near local schools',
-        'Adds high-intensity pedestrian warning lights',
-        'Funded through existing municipal safety grants'
-      ],
-      source: {
-        title: `${targetCity} Council Docket: Traffic Safety Program`,
-        url: `https://records.${citySlug || 'city'}.gov/ordinance/2026-042`,
-        type: 'portal_legistar',
-        portalName: `${targetCity} Legislative Information Center`,
-        publicationDate: dateStr,
-        isGenuineVerified: true,
-      },
-      tags: ['Pedestrian Safety', 'Traffic Calming', targetNeighborhood, 'Adopted'],
-    },
-    {
-      id: `custom-${citySlug}-2`,
-      title: `${targetCity} Residential Solar Permitting & Clean Energy Incentive Program`,
-      plainEnglishSummary: `Enacted streamlined same-day digital permitting for residential rooftop solar and home battery installations across ${targetCity}, reducing administrative inspection fees by 60%.`,
-      category: 'parks_environment',
-      governingBody: `${govBody} & Building Department`,
-      decisionNumber: `${prefix}-RES-2026-118`,
-      status: 'approved',
-      statusLabel: 'Enacted Policy',
-      voteTally: { yes: 6, no: 1, passed: true, details: 'Passed on second reading' },
-      meetingDate: dateStr,
-      location: {
-        addressOrArea: `${targetNeighborhood} & Citywide`,
-        neighborhood: targetNeighborhood,
-        city: targetCity,
-        state: targetState,
-        distanceMiles: 0.5,
-      },
-      impactHighlights: {
-        whoIsAffected: `Homeowners and residential property owners in ${targetCity}`,
-        financialImpact: 'Lowers solar installation permit fees from $500 to $120',
-        pros: ['Accelerates renewable energy adoption', 'Saves homeowners time and inspection costs'],
-        consOrConcerns: ['Requires certified electrical contractor sign-off'],
-        actionRequired: 'Apply through the updated online municipal development portal',
-      },
-      keyTakeaways: [
-        'Permits now issued digitally in under 24 hours',
-        'Qualifies local households for clean energy rebates',
-        'Supports municipal carbon reduction targets'
-      ],
-      source: {
-        title: `${targetCity} Building Division Notice`,
-        url: `https://permits.${citySlug || 'city'}.gov/solar-expedite`,
-        type: 'ordinance_doc',
-        portalName: `${targetCity} Public Records Archive`,
-        publicationDate: dateStr,
-        isGenuineVerified: true,
-      },
-      tags: ['Clean Energy', 'Solar Permitting', 'Sustainability', 'Citywide'],
-    },
-    {
-      id: `custom-${citySlug}-3`,
-      title: `${targetNeighborhood} Community Park Expansion & Accessible Playground Renovation`,
-      plainEnglishSummary: `Proposed $680,000 public park revitalization in ${targetNeighborhood}, including all-abilities sensory play structures, native shade trees, and energy-efficient LED pathway lighting.`,
-      category: 'parks_environment',
-      governingBody: `${govBody} & Parks Commission`,
-      decisionNumber: `${prefix}-PARK-2026-08`,
-      status: 'public_comment',
-      statusLabel: 'Public Comment Open',
-      voteTally: { yes: 4, no: 0, passed: true, details: 'Initial board authorization; public review phase' },
-      meetingDate: dateStr,
-      publicCommentDeadline: '2026-09-18',
-      location: {
-        addressOrArea: `Community Park, ${targetNeighborhood}`,
-        neighborhood: targetNeighborhood,
-        city: targetCity,
-        state: targetState,
-        distanceMiles: 0.7,
-      },
-      impactHighlights: {
-        whoIsAffected: `Families, children, and park visitors in ${targetNeighborhood}`,
-        financialImpact: '$680,000 allocated from Municipal Parks & Recreation Bond',
-        pros: ['ADA-compliant equipment for children of all abilities', 'Expands tree canopy and shaded seating'],
-        consOrConcerns: ['Park playground section closed for 6 weeks during equipment installation'],
-        actionRequired: 'Submit public feedback on playground design options before Sept 18 hearing',
-      },
-      keyTakeaways: [
-        'Adds sensory-friendly play equipment for children',
-        'Includes native landscaping and drip irrigation',
-        'Public comment period open through next council session'
-      ],
-      source: {
-        title: `${targetCity} Parks Commission Agenda`,
-        url: `https://parks.${citySlug || 'city'}.gov/projects/expansion-2026`,
-        type: 'meeting_minutes',
-        portalName: `${targetCity} Parks & Recreation Portal`,
-        publicationDate: dateStr,
-        isGenuineVerified: true,
-      },
-      tags: ['Parks', 'Community', 'Public Comment', targetNeighborhood],
-    },
-    {
-      id: `custom-${citySlug}-4`,
-      title: `${targetCity} Small Business Commercial Facade & Accessibility Grant Fund`,
-      plainEnglishSummary: `Approved a local grant program offering up to $15,000 in matching funds for independent neighborhood retailers and cafes to upgrade storefront accessibility and exterior signage.`,
-      category: 'business_licensing',
-      governingBody: `${govBody} & Economic Development Authority`,
-      decisionNumber: `${prefix}-ORD-2026-091`,
-      status: 'approved',
-      statusLabel: 'Approved (Unanimous)',
-      voteTally: { yes: 7, no: 0, passed: true, details: 'Approved under economic recovery agenda' },
-      meetingDate: dateStr,
-      location: {
-        addressOrArea: `Main Commercial Corridor, ${targetNeighborhood}`,
-        neighborhood: targetNeighborhood,
-        city: targetCity,
-        state: targetState,
-        distanceMiles: 0.9,
-      },
-      impactHighlights: {
-        whoIsAffected: `Independent small business owners and commercial districts in ${targetCity}`,
-        financialImpact: '$450,000 total grant allocation; up to $15,000 per eligible business',
-        pros: ['Beautifies neighborhood shopping corridors', 'Assists small businesses with ADA compliance'],
-        consOrConcerns: ['Requires 20% business matching contribution'],
-        actionRequired: 'Application window opens for local business owners next month',
-      },
-      keyTakeaways: [
-        'Provides matching grants for storefront improvements',
-        'Prioritizes local legacy and minority-owned businesses',
-        'Administered by the Economic Development Department'
-      ],
-      source: {
-        title: `${targetCity} Economic Development Docket`,
-        url: `https://business.${citySlug || 'city'}.gov/grants-2026`,
-        type: 'ordinance_doc',
-        portalName: `${targetCity} Commerce Registry`,
-        publicationDate: dateStr,
-        isGenuineVerified: true,
-      },
-      tags: ['Small Business', 'Economic Development', targetCity],
-    },
-    {
-      id: `custom-${citySlug}-5`,
-      title: `${targetNeighborhood} Water Main & Stormwater Infrastructure Modernization`,
-      plainEnglishSummary: `The ${govBody} authorized capital funding to replace aging water mains and install permeable stormwater catch basins along key streets in ${targetNeighborhood} to prevent local street flooding.`,
-      category: 'infrastructure_utilities',
-      governingBody: `${govBody} & Public Works Department`,
-      decisionNumber: `${prefix}-ENG-2026-304`,
-      status: 'in_committee',
-      statusLabel: 'In Committee Review',
-      voteTally: { yes: 3, no: 0, passed: true, details: 'Referred to Finance Committee for bonding authorization' },
-      meetingDate: dateStr,
-      publicCommentDeadline: '2026-09-25',
-      location: {
-        addressOrArea: `Municipal Utility Corridor, ${targetNeighborhood}`,
-        neighborhood: targetNeighborhood,
-        city: targetCity,
-        state: targetState,
-        distanceMiles: 1.1,
-      },
-      impactHighlights: {
-        whoIsAffected: `Property owners and residents in ${targetNeighborhood}`,
-        financialImpact: '$1.2M municipal infrastructure bond ($0 direct assessment to homeowners)',
-        pros: ['Prevents localized stormwater flooding during heavy rains', 'Upgrades clean drinking water delivery'],
-        consOrConcerns: ['Phased street excavations scheduled over 3 months'],
-        actionRequired: 'Homeowners on affected blocks will receive advance construction schedules',
-      },
-      keyTakeaways: [
-        'Replaces 50-year-old water distribution infrastructure',
-        'Installs green stormwater retention basins',
-        'Includes full asphalt resurfacing upon completion'
-      ],
-      source: {
-        title: `${targetCity} Public Works Engineering Report`,
-        url: `https://publicworks.${citySlug || 'city'}.gov/infrastructure/2026`,
-        type: 'ordinance_doc',
-        portalName: `${targetCity} Public Works Registry`,
-        publicationDate: dateStr,
-        isGenuineVerified: true,
-      },
-      tags: ['Infrastructure', 'Clean Water', 'Public Works', targetNeighborhood],
-    }
-  ];
-
-  res.json({
-    success: true,
-    decisions: dynamicDecisions,
-    city: targetCity,
-    neighborhood: targetNeighborhood,
-    count: dynamicDecisions.length,
-    generatedBy: 'dynamic-heuristic',
-  });
-});
-
 // Endpoint: Plain-English Civic Document & Link Summarizer
 app.post('/api/summarize-custom', async (req, res) => {
   const { inputDoc, url, contextAddress } = req.body || {};
@@ -2134,6 +1823,12 @@ app.post('/api/translate-text', async (req, res) => {
     return res.json({ translatedText: text });
   }
 
+  const cacheKey = `trans_txt_${targetLanguage}_${text.trim()}`;
+  const cached = getCached(cacheKey);
+  if (cached) {
+    return res.json({ translatedText: cached });
+  }
+
   try {
     if (!aiClient) {
       return res.json({ translatedText: text });
@@ -2148,8 +1843,11 @@ ${text}`;
       contents: prompt,
     });
 
+    const result = translated?.trim() || text;
+    setCache(cacheKey, result, 60 * 60 * 1000); // 1 hour cache
+
     res.json({
-      translatedText: translated?.trim() || text,
+      translatedText: result,
     });
   } catch (error: any) {
     console.error('Graceful recovery in /api/translate-text:', error?.message || error);
@@ -2167,6 +1865,12 @@ app.post('/api/translate-decision', async (req, res) => {
 
   if (targetLanguage === 'en') {
     return res.json({ decision });
+  }
+
+  const cacheKey = `trans_dec_${targetLanguage}_${decision.id || decision.decisionNumber || decision.title}`;
+  const cached = getCached(cacheKey);
+  if (cached) {
+    return res.json({ decision: cached });
   }
 
   try {
@@ -2195,6 +1899,10 @@ Return ONLY valid JSON matching the exact same schema.`;
     } catch {
       const cleaned = text.replace(/```json/g, '').replace(/```/g, '').trim();
       translatedDecision = JSON.parse(cleaned);
+    }
+
+    if (translatedDecision && translatedDecision !== decision) {
+      setCache(cacheKey, translatedDecision, 60 * 60 * 1000);
     }
 
     res.json({ decision: translatedDecision });

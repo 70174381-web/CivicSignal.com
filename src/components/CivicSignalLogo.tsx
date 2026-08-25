@@ -13,78 +13,81 @@ export const CivicSignalLogo: React.FC<CivicSignalLogoProps> = ({
   className = '',
   variant = 'auto',
 }) => {
-  // Dimensions
+  // Dimensions map
   const dimensions = {
-    sm: { iconSize: 28, textSize: 'text-lg', gap: 'gap-2' },
-    md: { iconSize: 36, textSize: 'text-2xl', gap: 'gap-2.5' },
-    lg: { iconSize: 44, textSize: 'text-3xl sm:text-4xl', gap: 'gap-3.5' },
-    xl: { iconSize: 56, textSize: 'text-4xl sm:text-5xl', gap: 'gap-4' },
+    sm: { iconWidth: 26, iconHeight: 26, textSize: 'text-lg', gap: 'gap-2' },
+    md: { iconWidth: 32, iconHeight: 32, textSize: 'text-xl sm:text-2xl', gap: 'gap-2.5' },
+    lg: { iconWidth: 40, iconHeight: 40, textSize: 'text-2xl sm:text-3xl', gap: 'gap-3' },
+    xl: { iconWidth: 52, iconHeight: 52, textSize: 'text-3xl sm:text-4xl', gap: 'gap-3.5' },
   }[size];
 
-  // Text color based on variant: Slate Blue on dark (#8EAEC6 / #7E9DB5), Ink Navy on light (#162737)
+  // Text color based on variant
   const textColorClass =
     variant === 'light'
-      ? 'text-[#162737]'
+      ? 'text-[#f4f1ea]'
       : variant === 'dark'
-      ? 'text-[#8EAEC6]'
-      : 'text-[#162737] dark:text-[#8EAEC6]';
+      ? 'text-[#1c2430] dark:text-[#f4f1ea]'
+      : 'text-[#f4f1ea]';
 
   return (
     <div className={`flex items-center select-none ${dimensions.gap} ${className}`}>
-      {/* Exact Vector Reproduction of CivicSignal Wave Crest + Signal/Mic Icon */}
-      <svg
-        width={dimensions.iconSize}
-        height={dimensions.iconSize}
-        viewBox="0 0 100 100"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className="shrink-0"
-        aria-label="CivicSignal Logo"
-      >
-        {/* Outer Wave Crest: Wave Teal (#48C3B5) */}
-        <path
-          d="M24 28C14.5 39 14 57 24 70"
-          stroke="#48C3B5"
-          strokeWidth="6.5"
-          strokeLinecap="round"
-        />
-
-        {/* Inner Wave Crest: Slate Teal (#66879F) */}
-        <path
-          d="M36 34C30 42 29.5 54 35.5 64"
-          stroke="#66879F"
-          strokeWidth="6.5"
-          strokeLinecap="round"
-        />
-
-        {/* Signal / Pin Ring: Signal Red (#E84855) */}
-        <circle
-          cx="60"
-          cy="44"
-          r="15"
-          stroke="#E84855"
-          strokeWidth="7"
+      {/* Official CivicSignal Wave Crest & Location Pin Symbol */}
+      <div className="shrink-0 flex items-center justify-center">
+        <svg
+          width={dimensions.iconWidth}
+          height={dimensions.iconHeight}
+          viewBox="0 0 48 48"
           fill="none"
-        />
+          xmlns="http://www.w3.org/2000/svg"
+          aria-label="CivicSignal Logo Symbol"
+        >
+          {/* Outer Teal Wave Crest Arc */}
+          <path
+            d="M14 10C5 18 5 30 14 38"
+            stroke="#2ba89c"
+            strokeWidth="3.8"
+            strokeLinecap="round"
+          />
 
-        {/* Signal / Pin Diagonal Slash: Signal Red (#E84855) */}
-        <path
-          d="M56 59L46 76"
-          stroke="#E84855"
-          strokeWidth="7"
-          strokeLinecap="round"
-        />
-      </svg>
+          {/* Inner Slate Wave Arc */}
+          <path
+            d="M22 12C15 18 15 30 22 36"
+            stroke="#8b97a8"
+            strokeWidth="3.8"
+            strokeLinecap="round"
+          />
 
+          {/* Coral Signal / Map Pin Circular Ring */}
+          <circle
+            cx="32"
+            cy="18"
+            r="7"
+            stroke="#e8563c"
+            strokeWidth="3.8"
+            strokeLinecap="round"
+          />
+
+          {/* Coral Signal Pin Tail Slash */}
+          <path
+            d="M27 27L22 35"
+            stroke="#e8563c"
+            strokeWidth="3.8"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+
+      {/* Wordmark: CivicSignal in Fraunces */}
       {showText && (
         <span
-          className={`font-poppins font-bold tracking-tight leading-none ${dimensions.textSize} ${textColorClass}`}
-          style={{ letterSpacing: '-0.025em' }}
+          className={`font-fraunces font-medium tracking-tight leading-none ${dimensions.textSize} ${textColorClass}`}
         >
-          <span>Civic</span>
-          <span className="font-extrabold">Signal</span>
+          CivicSignal
         </span>
       )}
     </div>
   );
 };
+
+
+

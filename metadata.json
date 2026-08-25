@@ -1,6 +1,6 @@
 {
   "name": "CivicPulse - Local Government Decisions",
-  "description": "CivicSignal verified municipal intelligence platform translating local government dockets, council votes, and public hearings into plain language across multiple global languages with direct source links.",
+  "description": "CivicSignal verified municipal intelligence platform translating local government dockets, council votes, and public hearings into clear, plain English with direct official source links.",
   "requestFramePermissions": ["geolocation"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

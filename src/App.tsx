@@ -5,11 +5,19 @@ import {
   Bookmark, 
   ArrowUpDown,
   Check,
-  ShieldCheck
+  ShieldCheck,
+  Layers,
+  Compass
 } from 'lucide-react';
-import { CivicDecision, UserCivicProfile } from './types';
+import { CivicDecision, UserCivicProfile, CivicInterest } from './types';
 import { INITIAL_DECISIONS, CIVIC_INTERESTS } from './data/mockDecisions';
 import { Header } from './components/Header';
+import { SideNavigationBar } from './components/SideNavigationBar';
+import { HeroSection } from './components/HeroSection';
+import { ProblemSection } from './components/ProblemSection';
+import { HowItWorksSection } from './components/HowItWorksSection';
+import { CategoriesSection } from './components/CategoriesSection';
+import { LandingFooter } from './components/LandingFooter';
 import { ResidentProfileBar } from './components/ResidentProfileBar';
 import { DecisionCard } from './components/DecisionCard';
 import { CivicProximityMap } from './components/CivicProximityMap';
@@ -17,12 +25,9 @@ import { DecisionDetailModal } from './components/DecisionDetailModal';
 import { AskAiModal } from './components/AskAiModal';
 import { PublicCommentModal } from './components/PublicCommentModal';
 import { DocumentAnalyzerModal } from './components/DocumentAnalyzerModal';
-import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 import { ThemeProvider } from './theme/ThemeContext';
 
-function CivicSignalApp() {
-  const { t } = useLanguage();
-
+export default function App() {
   // Resident Profile State
   const [profile, setProfile] = useState<UserCivicProfile>({
     country: 'United States',
@@ -59,6 +64,35 @@ function CivicSignalApp() {
 
   const handleUpdateProfile = (updated: Partial<UserCivicProfile>) => {
     setProfile((prev) => ({ ...prev, ...updated }));
+  };
+
+  const handleToggleInterest = (interest: CivicInterest) => {
+    const exists = profile.interests.includes(interest);
+    const updated = exists 
+      ? profile.interests.filter((i) => i !== interest)
+      : [...profile.interests, interest];
+    setProfile((prev) => ({ ...prev, interests: updated }));
+  };
+
+  const handleSelectAllInterests = () => {
+    const all = CIVIC_INTERESTS.map((i) => i.id);
+    setProfile((prev) => ({
+      ...prev,
+      interests: prev.interests.length === all.length ? [] : all,
+    }));
+  };
+
+  const handleHeroAddressSubmit = (newAddress: string) => {
+    setProfile((prev) => ({
+      ...prev,
+      address: newAddress,
+      neighborhood: newAddress.split(',')[0] || newAddress,
+    }));
+    handleGenerateFeedForAddress();
+    const feedElement = document.getElementById('live-feed');
+    if (feedElement) {
+      feedElement.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
   const handleToggleSave = (decisionId: string) => {
@@ -206,280 +240,322 @@ function CivicSignalApp() {
   }, [decisions, profile, activeView, savedDecisionIds, sortBy]);
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#112030] text-[#162737] dark:text-[#F7F9FB] flex flex-col font-inter selection:bg-[#48C3B5] selection:text-[#162737] transition-colors duration-200">
-      {/* Toast Notification */}
-      {notificationToast && (
-        <div className="fixed bottom-5 right-5 z-50 bg-[#162737] text-[#F7F9FB] text-xs font-poppins font-bold uppercase tracking-wider px-4 py-3 rounded-xl shadow-2xl border border-[#48C3B5]/40 flex items-center gap-2 animate-in slide-in-from-bottom-2 duration-200">
-          <Check className="w-4 h-4 text-[#48C3B5]" />
-          <span>{notificationToast}</span>
-        </div>
-      )}
+    <ThemeProvider>
+      <div className="min-h-screen bg-[#f4f1ea] text-[#1c2430] flex flex-col font-inter selection:bg-[#2ba89c] selection:text-[#071522] transition-colors duration-200">
+        {/* Toast Notification */}
+        {notificationToast && (
+          <div className="fixed bottom-5 right-5 z-50 bg-[#071522] text-[#f4f1ea] text-xs font-mono px-4 py-3 rounded-xl shadow-2xl border border-[#2ba89c]/50 flex items-center gap-2 animate-in slide-in-from-bottom-2 duration-200">
+            <Check className="w-4 h-4 text-[#2ba89c]" />
+            <span>{notificationToast}</span>
+          </div>
+        )}
 
-      {/* Main App Navigation Header */}
-      <Header
-        savedCount={savedDecisionIds.length}
-        onOpenAnalyzer={() => setIsAnalyzerOpen(true)}
-        onOpenSaved={() => setActiveView('saved')}
-        activeView={activeView}
-        onChangeView={setActiveView}
-      />
+        {/* 1. Main App Navigation Header (Sticky, Navy #0b1b2e background, blurred on scroll) */}
+        <Header
+          savedCount={savedDecisionIds.length}
+          onOpenAnalyzer={() => setIsAnalyzerOpen(true)}
+          onOpenSaved={() => setActiveView('saved')}
+          activeView={activeView}
+          onChangeView={setActiveView}
+        />
 
-      {/* Resident Address & Civic Interests Profile Bar */}
-      <ResidentProfileBar
-        profile={profile}
-        onUpdateProfile={handleUpdateProfile}
-        onGenerateFeedForAddress={handleGenerateFeedForAddress}
-        isGeneratingFeed={isGeneratingFeed}
-        totalMatches={filteredDecisions.length}
-      />
+        {/* Side Navigation Rail & Mobile Jump Navigator */}
+        <SideNavigationBar />
 
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-8">
-        {/* If Map View Active */}
-        {activeView === 'map' ? (
-          <CivicProximityMap
-            profile={profile}
-            decisions={filteredDecisions}
-            onSelectDecision={(d) => setSelectedDecisionForDetail(d)}
-            onOpenDraftComment={(d) => setSelectedDecisionForComment(d)}
-          />
-        ) : (
-          /* Decision Feed & Saved Views */
-          <div>
-            {/* Feed Control Bar: Search & Status Filters */}
-            <div className="bg-white dark:bg-[#1D3144] border border-[#688CA5]/25 rounded-2xl p-4 sm:p-5 mb-6 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 shadow-xl transition-colors duration-200">
-              {/* Search Bar */}
-              <div className="relative flex-1 max-w-md">
-                <Search className="w-4 h-4 text-[#48C3B5] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  id="decision-search-input"
-                  type="text"
-                  value={profile.searchQuery}
-                  onChange={(e) => handleUpdateProfile({ searchQuery: e.target.value })}
-                  placeholder={t('searchPlaceholder')}
-                  className="w-full pl-10 pr-16 py-2.5 text-xs font-normal bg-[#F4F7F9] dark:bg-[#162737] text-[#162737] dark:text-[#F7F9FB] placeholder-[#688CA5] rounded-xl border border-[#688CA5]/30 focus:border-[#48C3B5] focus:outline-hidden transition-all shadow-xs"
-                />
-                {profile.searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => handleUpdateProfile({ searchQuery: '' })}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#48C3B5] hover:text-[#36B4A6] text-xs font-poppins font-bold uppercase tracking-wider cursor-pointer"
-                  >
-                    {t('clearSearch')}
-                  </button>
-                )}
-              </div>
+        {/* 2. Hero Section (Navy #0b1b2e background) with 6s Document-to-Plain-English Metaphor */}
+        <HeroSection
+          currentAddress={profile.address}
+          onAddressSubmit={handleHeroAddressSubmit}
+        />
 
-              {/* Status Filter Tabs - Dark Badges */}
-              <div className="flex items-center flex-wrap gap-1.5 text-xs">
-                <span className="text-[11px] font-poppins font-bold text-[#536B82] dark:text-[#8EAEC6] uppercase tracking-wider hidden sm:inline mr-1">
-                  {t('statusLabel')}
-                </span>
-                {[
-                  { id: 'all', label: t('allRecords') },
-                  { id: 'approved', label: t('statusApproved') },
-                  { id: 'public_comment', label: t('statusOpenComment') },
-                  { id: 'in_committee', label: t('statusInCommittee') },
-                ].map((st) => (
-                  <button
-                    key={st.id}
-                    id={`filter-status-${st.id}`}
-                    type="button"
-                    onClick={() => handleUpdateProfile({ statusFilter: st.id as any })}
-                    className={`px-3.5 py-2 font-poppins text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer border ${
-                      profile.statusFilter === st.id
-                        ? 'bg-[#48C3B5] text-[#162737] border-[#48C3B5] shadow-md scale-102'
-                        : 'bg-[#162737] text-[#8EAEC6] border-[#304B65] hover:bg-[#233B52] hover:text-[#F7F9FB]'
-                    }`}
-                  >
-                    {st.label}
-                  </button>
-                ))}
-              </div>
+        {/* 3. Problem Section (Paper #f4f1ea background) */}
+        <ProblemSection />
 
-              {/* Sort By Dropdown */}
-              <div className="flex items-center gap-2 self-end md:self-auto font-poppins text-xs">
-                <ArrowUpDown className="w-4 h-4 text-[#48C3B5]" />
-                <select
-                  id="sort-by-select"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as any)}
-                  className="bg-[#162737] border border-[#304B65] text-[#F7F9FB] text-xs font-bold uppercase tracking-wider px-3.5 py-2 rounded-xl outline-hidden focus:border-[#48C3B5] cursor-pointer shadow-xs"
-                >
-                  <option value="relevance">{t('sortRelevance')}</option>
-                  <option value="distance">{t('sortDistance')}</option>
-                  <option value="date">{t('sortDate')}</option>
-                </select>
-              </div>
-            </div>
+        {/* 4. How It Works Section (Paper #f4f1ea background) */}
+        <HowItWorksSection />
 
-            {/* Header info strip when in Saved view */}
-            {activeView === 'saved' && (
-              <div className="mb-6 p-5 bg-white dark:bg-[#1D3144] text-[#162737] dark:text-[#F7F9FB] border border-[#48C3B5]/40 rounded-2xl flex items-center justify-between text-xs font-inter shadow-xl">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-xl bg-[#162737] text-[#48C3B5] border border-[#304B65] shadow-xs">
-                    <Bookmark className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="font-poppins font-bold uppercase tracking-wider text-sm block">
-                      {t('viewSavedWatchlist')} ({filteredDecisions.length} {t('recordsBookmarked')})
-                    </span>
-                    <span className="text-[#536B82] dark:text-[#8EAEC6] text-[11px]">
-                      Your personal municipal legislative watch list
-                    </span>
-                  </div>
+        {/* 5. Categories Section (Paper #f4f1ea background) */}
+        <CategoriesSection
+          selectedInterests={profile.interests}
+          onToggleInterest={handleToggleInterest}
+          onSelectAll={handleSelectAllInterests}
+        />
+
+        {/* 6. Live Interactive Municipal Docket Feed & Radar Section (Paper background: #f4f1ea) */}
+        <section id="live-feed" className="bg-[#f4f1ea] text-[#1c2430] py-16 px-4 sm:px-8 border-b border-[rgba(11,27,46,0.1)]">
+          <div className="max-w-7xl mx-auto space-y-8">
+            
+            {/* Section Header */}
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[rgba(11,27,46,0.12)] pb-6">
+              <div>
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="font-mono text-xs uppercase tracking-widest text-[#e8563c] font-semibold bg-[#e8563c]/10 px-2.5 py-1 rounded">
+                    Live verified dockets
+                  </span>
+                  <span className="font-mono text-xs text-[#5c6b7f]">
+                    • {filteredDecisions.length} matching decisions
+                  </span>
                 </div>
+                <h2 className="font-fraunces text-2xl sm:text-3xl md:text-4xl font-medium text-[#1c2430]">
+                  Explore decisions in your neighborhood
+                </h2>
+              </div>
+
+              {/* Quick View Mode Switcher */}
+              <div className="flex items-center gap-2 bg-[#e8e3d6] p-1.5 rounded-xl border border-[rgba(11,27,46,0.12)] self-start md:self-auto font-inter text-xs">
                 <button
                   type="button"
                   onClick={() => setActiveView('feed')}
-                  className="font-poppins font-bold uppercase tracking-wider bg-[#48C3B5] text-[#162737] px-4 py-2 rounded-xl hover:scale-105 transition-all shadow-md cursor-pointer"
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg cursor-pointer transition-all ${
+                    activeView === 'feed'
+                      ? 'bg-[#1c2430] text-[#f4f1ea] font-semibold shadow-xs'
+                      : 'text-[#5c6b7f] hover:text-[#1c2430]'
+                  }`}
                 >
-                  {t('returnToFeed')}
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>Feed View</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('map')}
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg cursor-pointer transition-all ${
+                    activeView === 'map'
+                      ? 'bg-[#1c2430] text-[#f4f1ea] font-semibold shadow-xs'
+                      : 'text-[#5c6b7f] hover:text-[#1c2430]'
+                  }`}
+                >
+                  <Compass className="w-3.5 h-3.5" />
+                  <span>Proximity Radar</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('saved')}
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg cursor-pointer transition-all ${
+                    activeView === 'saved'
+                      ? 'bg-[#1c2430] text-[#f4f1ea] font-semibold shadow-xs'
+                      : 'text-[#5c6b7f] hover:text-[#1c2430]'
+                  }`}
+                >
+                  <Bookmark className="w-3.5 h-3.5" />
+                  <span>Watchlist ({savedDecisionIds.length})</span>
                 </button>
               </div>
-            )}
+            </div>
 
-            {/* Decisions Editorial Articles List */}
-            {filteredDecisions.length > 0 ? (
-              <div className="space-y-4">
-                {filteredDecisions.map((decision, idx) => (
-                  <DecisionCard
-                    key={decision.id}
-                    decision={decision}
-                    index={idx + 1}
-                    onOpenDetail={(d) => setSelectedDecisionForDetail(d)}
-                    onOpenAskAi={(d) => setSelectedDecisionForAi(d)}
-                    onOpenDraftComment={(d) => setSelectedDecisionForComment(d)}
-                    isSaved={savedDecisionIds.includes(decision.id)}
-                    onToggleSave={handleToggleSave}
-                  />
-                ))}
-              </div>
+            {/* Resident Address & Civic Interests Profile Bar */}
+            <ResidentProfileBar
+              profile={profile}
+              onUpdateProfile={handleUpdateProfile}
+              onGenerateFeedForAddress={handleGenerateFeedForAddress}
+              isGeneratingFeed={isGeneratingFeed}
+              totalMatches={filteredDecisions.length}
+            />
+
+            {/* Main Content Area */}
+            {activeView === 'map' ? (
+              <CivicProximityMap
+                profile={profile}
+                decisions={filteredDecisions}
+                onSelectDecision={(d) => setSelectedDecisionForDetail(d)}
+                onOpenDraftComment={(d) => setSelectedDecisionForComment(d)}
+              />
             ) : (
-              /* Empty State */
-              <div className="bg-white dark:bg-[#1D3144] border border-[#688CA5]/25 rounded-2xl p-10 text-center max-w-xl mx-auto my-12 shadow-xl transition-colors duration-200">
-                <div className="w-12 h-12 rounded-xl bg-[#162737] text-[#48C3B5] border border-[#304B65] flex items-center justify-center mx-auto mb-4 font-mono font-bold text-xl shadow-xs">
-                  00
-                </div>
-                <h3 className="text-lg font-poppins font-bold text-[#162737] dark:text-[#F7F9FB] mb-2">
-                  {t('noMatchingRecords')}
-                </h3>
-                <p className="text-sm text-[#536B82] dark:text-[#8EAEC6] font-inter mb-6 leading-relaxed">
-                  {t('noMatchingDescription')}
-                </p>
+              <div className="space-y-6">
+                {/* Feed Control Bar: Search & Status Filters */}
+                <div className="bg-[#e8e3d6] border border-[rgba(11,27,46,0.12)] rounded-xl p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 shadow-xs">
+                  {/* Search Bar */}
+                  <div className="relative flex-1 max-w-md">
+                    <Search className="w-4 h-4 text-[#5c6b7f] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      id="decision-search-input"
+                      type="text"
+                      value={profile.searchQuery}
+                      onChange={(e) => handleUpdateProfile({ searchQuery: e.target.value })}
+                      placeholder="Search dockets by keyword, street, department..."
+                      className="w-full pl-10 pr-16 py-2 bg-[#f4f1ea] text-xs text-[#1c2430] placeholder-[#5c6b7f] rounded-lg border border-[rgba(11,27,46,0.15)] focus:border-[#2ba89c] focus:outline-hidden transition-all"
+                    />
+                    {profile.searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateProfile({ searchQuery: '' })}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-[#e8563c] hover:underline cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleUpdateProfile({
-                        interests: CIVIC_INTERESTS.map((i) => i.id),
-                        radiusMiles: 10,
-                        statusFilter: 'all',
-                        searchQuery: '',
-                      });
-                    }}
-                    className="px-4 py-2.5 bg-[#162737] hover:bg-[#233B52] text-[#F7F9FB] font-poppins text-xs font-bold uppercase tracking-wider rounded-xl transition-colors cursor-pointer border border-[#304B65] shadow-xs"
-                  >
-                    {t('resetFiltersBtn')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleGenerateFeedForAddress}
-                    className="px-4 py-2.5 bg-[#E84855] hover:bg-[#D63946] text-white font-poppins text-xs font-bold uppercase tracking-wider rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer shadow-md"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>{t('runAiScanBtn')}</span>
-                  </button>
+                  {/* Status Filter Badges */}
+                  <div className="flex items-center flex-wrap gap-1.5 text-xs">
+                    {[
+                      { id: 'all', label: 'All Records' },
+                      { id: 'approved', label: 'Adopted' },
+                      { id: 'public_comment', label: 'Open for Public Comment' },
+                      { id: 'in_committee', label: 'In Committee' },
+                    ].map((st) => (
+                      <button
+                        key={st.id}
+                        id={`filter-status-${st.id}`}
+                        type="button"
+                        onClick={() => handleUpdateProfile({ statusFilter: st.id as any })}
+                        className={`px-3 py-1.5 font-mono text-xs rounded-md transition-all cursor-pointer border ${
+                          profile.statusFilter === st.id
+                            ? 'bg-[#1c2430] text-[#f4f1ea] border-[#1c2430] font-semibold'
+                            : 'bg-[#f4f1ea] text-[#5c6b7f] border-[rgba(11,27,46,0.12)] hover:border-[#2ba89c]'
+                        }`}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Sort By Dropdown */}
+                  <div className="flex items-center gap-2 self-end md:self-auto font-mono text-xs">
+                    <ArrowUpDown className="w-3.5 h-3.5 text-[#5c6b7f]" />
+                    <select
+                      id="sort-by-select"
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value as any)}
+                      className="bg-[#f4f1ea] border border-[rgba(11,27,46,0.15)] text-[#1c2430] text-xs px-3 py-1.5 rounded-lg outline-hidden focus:border-[#2ba89c] cursor-pointer"
+                    >
+                      <option value="relevance">Sort: High Relevance</option>
+                      <option value="distance">Sort: Nearest Distance</option>
+                      <option value="date">Sort: Most Recent</option>
+                    </select>
+                  </div>
                 </div>
+
+                {/* Header info strip when in Saved view */}
+                {activeView === 'saved' && (
+                  <div className="p-4 bg-[#e8e3d6] text-[#1c2430] border border-[#2ba89c]/40 rounded-xl flex items-center justify-between text-xs font-inter">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-[#1c2430] text-[#2ba89c]">
+                        <Bookmark className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <span className="font-fraunces text-base font-medium block">
+                          Saved Watchlist ({filteredDecisions.length} records bookmarked)
+                        </span>
+                        <span className="text-[#5c6b7f] text-xs font-mono">
+                          Tracking updates and votes for your saved agenda items
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveView('feed')}
+                      className="font-inter text-xs font-semibold bg-[#2ba89c] text-[#071522] px-3.5 py-1.5 rounded-lg hover:bg-[#34b7ab] transition-colors cursor-pointer"
+                    >
+                      Return to feed
+                    </button>
+                  </div>
+                )}
+
+                {/* Decisions Feed Cards */}
+                {filteredDecisions.length > 0 ? (
+                  <div className="space-y-4">
+                    {filteredDecisions.map((decision, idx) => (
+                      <DecisionCard
+                        key={decision.id}
+                        decision={decision}
+                        index={idx + 1}
+                        onOpenDetail={(d) => setSelectedDecisionForDetail(d)}
+                        onOpenAskAi={(d) => setSelectedDecisionForAi(d)}
+                        onOpenDraftComment={(d) => setSelectedDecisionForComment(d)}
+                        isSaved={savedDecisionIds.includes(decision.id)}
+                        onToggleSave={handleToggleSave}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  /* Empty State */
+                  <div className="bg-[#e8e3d6] border border-[rgba(11,27,46,0.12)] rounded-xl p-10 text-center max-w-xl mx-auto my-8 space-y-4">
+                    <div className="w-10 h-10 rounded-lg bg-[#1c2430] text-[#2ba89c] flex items-center justify-center mx-auto font-mono text-sm font-bold">
+                      00
+                    </div>
+                    <h3 className="font-fraunces text-xl text-[#1c2430]">
+                      No matching civic records found
+                    </h3>
+                    <p className="text-xs font-inter text-[#5c6b7f] max-w-md mx-auto">
+                      Try expanding your radius, selecting more interest topics, or clearing your search term.
+                    </p>
+                    <div className="pt-2 flex items-center justify-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleUpdateProfile({
+                            interests: CIVIC_INTERESTS.map((i) => i.id),
+                            radiusMiles: 10,
+                            statusFilter: 'all',
+                            searchQuery: '',
+                          });
+                        }}
+                        className="px-4 py-2 bg-[#1c2430] text-[#f4f1ea] font-inter text-xs font-medium rounded-lg hover:bg-[#2c384a] transition-colors cursor-pointer"
+                      >
+                        Reset filters
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleGenerateFeedForAddress}
+                        className="px-4 py-2 bg-[#e8563c] text-[#071522] font-inter text-xs font-semibold rounded-lg hover:bg-[#f0664b] transition-colors cursor-pointer"
+                      >
+                        Run AI docket scan
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
+        </section>
+
+        {/* 7. Footer / CTA Section (Navy deep #071522 background) */}
+        <LandingFooter
+          onOpenAnalyzer={() => setIsAnalyzerOpen(true)}
+        />
+
+        {/* Modals */}
+        {/* 1. Decision Detail Deep-Dive Modal */}
+        {selectedDecisionForDetail && (
+          <DecisionDetailModal
+            decision={selectedDecisionForDetail}
+            residentAddress={profile.address}
+            onClose={() => setSelectedDecisionForDetail(null)}
+            onOpenAskAi={(d) => setSelectedDecisionForAi(d)}
+            onOpenDraftComment={(d) => setSelectedDecisionForComment(d)}
+            isSaved={savedDecisionIds.includes(selectedDecisionForDetail.id)}
+            onToggleSave={handleToggleSave}
+          />
         )}
-      </main>
 
-      {/* Editorial Footer */}
-      <footer className="bg-[#162737] text-[#8EAEC6] border-t border-[#688CA5]/20 text-xs py-8 mt-16 px-4 sm:px-8 transition-colors duration-200">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-            <span className="font-poppins font-bold tracking-wider uppercase text-[#F7F9FB]">
-              CivicSignal Intelligence Project
-            </span>
-            <span className="hidden sm:inline text-[#688CA5]">•</span>
-            <span className="text-[#8EAEC6]">
-              {t('nonPartisanTag')}
-            </span>
-          </div>
-          <div className="flex items-center gap-4 font-poppins text-[11px] font-bold uppercase tracking-wider text-[#8EAEC6] flex-wrap">
-            <span className="flex items-center gap-1 text-[#48C3B5]">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              {t('verifiedSource')}
-            </span>
-            <span>•</span>
-            <span>{t('officialSource')}</span>
-            <span>•</span>
-            <button
-              type="button"
-              onClick={() => setIsAnalyzerOpen(true)}
-              className="text-[#48C3B5] hover:underline cursor-pointer"
-            >
-              {t('btnTranslateDocket')}
-            </button>
-          </div>
-        </div>
-      </footer>
+        {/* 2. Ask AI Modal */}
+        {selectedDecisionForAi && (
+          <AskAiModal
+            decision={selectedDecisionForAi}
+            residentAddress={profile.address}
+            onClose={() => setSelectedDecisionForAi(null)}
+          />
+        )}
 
-      {/* Modals */}
-      {/* 1. Decision Detail Deep-Dive Modal */}
-      {selectedDecisionForDetail && (
-        <DecisionDetailModal
-          decision={selectedDecisionForDetail}
-          residentAddress={profile.address}
-          onClose={() => setSelectedDecisionForDetail(null)}
-          onOpenAskAi={(d) => setSelectedDecisionForAi(d)}
-          onOpenDraftComment={(d) => setSelectedDecisionForComment(d)}
-          isSaved={savedDecisionIds.includes(selectedDecisionForDetail.id)}
-          onToggleSave={handleToggleSave}
-        />
-      )}
+        {/* 3. Draft Public Comment Modal */}
+        {selectedDecisionForComment && (
+          <PublicCommentModal
+            decision={selectedDecisionForComment}
+            residentAddress={profile.address}
+            onClose={() => setSelectedDecisionForComment(null)}
+          />
+        )}
 
-      {/* 2. Ask AI Modal */}
-      {selectedDecisionForAi && (
-        <AskAiModal
-          decision={selectedDecisionForAi}
-          residentAddress={profile.address}
-          onClose={() => setSelectedDecisionForAi(null)}
-        />
-      )}
-
-      {/* 3. Draft Public Comment Modal */}
-      {selectedDecisionForComment && (
-        <PublicCommentModal
-          decision={selectedDecisionForComment}
-          residentAddress={profile.address}
-          onClose={() => setSelectedDecisionForComment(null)}
-        />
-      )}
-
-      {/* 4. Document / URL Plain-English Analyzer Modal */}
-      {isAnalyzerOpen && (
-        <DocumentAnalyzerModal
-          isOpen={isAnalyzerOpen}
-          contextAddress={profile.address}
-          onClose={() => setIsAnalyzerOpen(false)}
-          onAddDecisionToFeed={handleAddCustomDecision}
-        />
-      )}
-    </div>
-  );
-}
-
-export default function App() {
-  return (
-    <ThemeProvider>
-      <LanguageProvider>
-        <CivicSignalApp />
-      </LanguageProvider>
+        {/* 4. Document / URL Plain-English Analyzer Modal */}
+        {isAnalyzerOpen && (
+          <DocumentAnalyzerModal
+            isOpen={isAnalyzerOpen}
+            contextAddress={profile.address}
+            onClose={() => setIsAnalyzerOpen(false)}
+            onAddDecisionToFeed={handleAddCustomDecision}
+          />
+        )}
+      </div>
     </ThemeProvider>
   );
 }

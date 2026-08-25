@@ -11,7 +11,6 @@ import {
   AlertTriangle 
 } from 'lucide-react';
 import { CivicDecision } from '../types';
-import { useLanguage } from '../i18n/LanguageContext';
 
 interface DocumentAnalyzerModalProps {
   isOpen: boolean;
@@ -26,7 +25,6 @@ export const DocumentAnalyzerModal: React.FC<DocumentAnalyzerModalProps> = ({
   onClose,
   onAddDecisionToFeed,
 }) => {
-  const { currentLanguage, t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'pdf' | 'text' | 'url'>('pdf');
   const [inputUrl, setInputUrl] = useState('');
   const [inputText, setInputText] = useState('');
@@ -109,7 +107,7 @@ export const DocumentAnalyzerModal: React.FC<DocumentAnalyzerModalProps> = ({
 
     try {
       let endpoint = '/api/extract-text';
-      let payload: any = { residentAddress: contextAddress, language: currentLanguage.name };
+      let payload: any = { residentAddress: contextAddress, language: 'English' };
 
       if (activeTab === 'pdf') {
         endpoint = '/api/extract-pdf';
@@ -170,10 +168,10 @@ export const DocumentAnalyzerModal: React.FC<DocumentAnalyzerModalProps> = ({
             </div>
             <div>
               <h3 id="analyzer-modal-title" className="text-base font-poppins font-bold flex items-center gap-2 text-[#162737] dark:text-[#F7F9FB]">
-                {t('btnTranslateDocket')}
+                Analyze Meeting Docket & Ordinance
               </h3>
               <p className="text-xs font-inter text-[#536B82] dark:text-[#8EAEC6]">
-                Transform municipal meeting PDF agendas, transcripts, or URL links into verified plain-English alerts
+                Upload official city agendas, PDFs, or paste municipal legal text for instant plain-English analysis
               </p>
             </div>
           </div>
@@ -288,10 +286,10 @@ export const DocumentAnalyzerModal: React.FC<DocumentAnalyzerModalProps> = ({
                 ) : (
                   <div className="space-y-1">
                     <span className="font-poppins font-bold text-[#162737] dark:text-[#F7F9FB] text-sm block">
-                      Drag and drop official meeting agenda PDF here
+                      Drag & Drop Official Council Agenda PDF here
                     </span>
                     <span className="text-xs text-[#536B82] dark:text-[#8EAEC6]">
-                      or click to browse your local documents
+                      or click to browse local files (supports multi-page agendas)
                     </span>
                   </div>
                 )}
@@ -304,7 +302,7 @@ export const DocumentAnalyzerModal: React.FC<DocumentAnalyzerModalProps> = ({
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-poppins font-bold uppercase tracking-wider text-[#536B82] dark:text-[#8EAEC6]">
-                  Paste Ordinance or Hearing Excerpt:
+                  Paste Legal Ordinance Text / Minutes
                 </label>
                 <div className="flex items-center gap-1 text-[11px] text-[#536B82] dark:text-[#8EAEC6]">
                   <span>Samples:</span>
@@ -335,7 +333,7 @@ export const DocumentAnalyzerModal: React.FC<DocumentAnalyzerModalProps> = ({
           {activeTab === 'url' && (
             <div className="space-y-3">
               <label className="text-xs font-poppins font-bold uppercase tracking-wider text-[#536B82] dark:text-[#8EAEC6] block">
-                Official Municipal Clerk Portal URL:
+                Official City Portal / Legistar Agenda URL
               </label>
               <input
                 type="url"
@@ -356,7 +354,7 @@ export const DocumentAnalyzerModal: React.FC<DocumentAnalyzerModalProps> = ({
             className="w-full py-3 bg-[#E84855] hover:bg-[#D63946] disabled:opacity-50 text-white font-poppins text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-[#E84855]/25"
           >
             <Sparkles className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            <span>{loading ? pipelineStep || 'Translating Municipal Docket...' : `Translate into Plain English & Extract Alert (${currentLanguage.name})`}</span>
+            <span>{loading ? pipelineStep || 'Translating docket...' : 'Extract & Generate Plain-English Briefs'}</span>
           </button>
 
           {/* Error Message */}
@@ -372,10 +370,10 @@ export const DocumentAnalyzerModal: React.FC<DocumentAnalyzerModalProps> = ({
             <div className="space-y-3 pt-3 border-t border-[#688CA5]/20">
               <div className="flex items-center justify-between">
                 <span className="font-poppins text-xs font-bold uppercase tracking-wider text-[#48C3B5]">
-                  Extracted {extractedItems.length} Municipal Alert{extractedItems.length > 1 ? 's' : ''}:
+                  Extracted {extractedItems.length} Municipal Dockets:
                 </span>
                 <span className="text-xs text-[#536B82] dark:text-[#8EAEC6]">
-                  Click 'Add to Feed' to track in your live dashboard
+                  Click to add directly to your neighborhood feed
                 </span>
               </div>
 
@@ -390,7 +388,7 @@ export const DocumentAnalyzerModal: React.FC<DocumentAnalyzerModalProps> = ({
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <span className="text-[10px] font-mono font-bold bg-[#162737] text-[#48C3B5] px-2 py-0.5 rounded border border-[#304B65] shadow-xs">
-                            Docket {item.decisionNumber}
+                            Docket #{item.decisionNumber}
                           </span>
                           <h4 className="font-poppins font-bold text-[#162737] dark:text-[#F7F9FB] text-sm sm:text-base mt-1">
                             {item.title}
@@ -410,12 +408,12 @@ export const DocumentAnalyzerModal: React.FC<DocumentAnalyzerModalProps> = ({
                           {isAdded ? (
                             <>
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Added</span>
+                              <span>Added to Feed</span>
                             </>
                           ) : (
                             <>
                               <Plus className="w-3.5 h-3.5" />
-                              <span>Add to Feed</span>
+                              <span>Add to Live Feed</span>
                             </>
                           )}
                         </button>

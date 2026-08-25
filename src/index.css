@@ -4,129 +4,153 @@
 
 @layer base {
   :root {
-    --ink-navy: #162737;
-    --ink-navy-card: #1D3144;
-    --ink-navy-elevated: #233B52;
-    --slate-blue: #688CA5;
-    --slate-blue-text: #8EAEC6;
-    --signal-red: #E84855;
-    --signal-red-hover: #D63946;
-    --wave-teal: #48C3B5;
-    --wave-teal-hover: #36B4A6;
-    --cloud-white: #F7F9FB;
-    --charcoal: #222E3A;
+    --navy: #0b1b2e;
+    --navy-deep: #071522;
+    --paper: #f4f1ea;
+    --paper-dim: #e8e3d6;
+    --slate: #8b97a8;
+    --slate-dim: #5c6b7f;
+    --ink: #1c2430;
+    --coral: #e8563c;
+    --coral-dim: #b8432f;
+    --teal: #2ba89c;
+    --line-dark: rgba(244, 241, 234, 0.14);
+    --line-light: rgba(11, 27, 46, 0.12);
+
+    /* Legacy compatibility mappings */
+    --ink-navy: #0b1b2e;
+    --ink-navy-card: #071522;
+    --ink-navy-elevated: #162737;
+    --slate-blue: #8b97a8;
+    --slate-blue-text: #8b97a8;
+    --signal-red: #e8563c;
+    --signal-red-hover: #f0664b;
+    --wave-teal: #2ba89c;
+    --wave-teal-hover: #24958a;
+    --cloud-white: #f4f1ea;
+    --charcoal: #1c2430;
   }
 
   html, body {
-    background-color: #FFFFFF;
-    color: #162737;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    line-height: 1.5;
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Noto Sans Arabic', 'Noto Nastaliq Urdu', sans-serif;
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
   }
 
   html.dark, body.dark {
-    background-color: #112030;
-    color: #F7F9FB;
+    background-color: var(--navy-deep);
+    color: var(--paper);
   }
 
   [dir="rtl"] {
     text-align: right;
+    font-family: 'Noto Sans Arabic', 'Noto Nastaliq Urdu', 'Inter', sans-serif;
   }
 
-  h1, h2, h3, h4, h5, h6 {
-    font-family: 'Poppins', system-ui, sans-serif;
-    letter-spacing: -0.02em;
+  [lang="ur"] {
+    font-family: 'Noto Nastaliq Urdu', 'Noto Sans Arabic', 'Inter', serif;
+  }
+
+  [lang="ar"] {
+    font-family: 'Noto Sans Arabic', 'Inter', sans-serif;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: 'Fraunces', Georgia, serif;
+    letter-spacing: -0.015em;
+  }
+
+  [dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] h3, [dir="rtl"] h4 {
+    font-family: 'Noto Nastaliq Urdu', 'Noto Sans Arabic', 'Fraunces', serif;
+    letter-spacing: normal;
   }
 }
 
-.font-poppins {
-  font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+.font-fraunces {
+  font-family: 'Fraunces', Georgia, serif;
 }
 
 .font-inter {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .font-sans {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .font-heading {
-  font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+  font-family: 'Fraunces', Georgia, serif;
 }
 
 .font-mono {
-  font-family: 'Space Mono', 'JetBrains Mono', monospace;
+  font-family: 'IBM Plex Mono', monospace;
 }
 
-/* CivicSignal Brand Color Utilities */
-.bg-ink-navy {
-  background-color: #162737;
+/* CivicSignal Redesign Color Utilities */
+.bg-navy { background-color: var(--navy); }
+.bg-navy-deep { background-color: var(--navy-deep); }
+.bg-paper { background-color: var(--paper); }
+.bg-paper-dim { background-color: var(--paper-dim); }
+.bg-slate { background-color: var(--slate); }
+.bg-slate-dim { background-color: var(--slate-dim); }
+.bg-ink { background-color: var(--ink); }
+.bg-coral { background-color: var(--coral); }
+.bg-coral-dim { background-color: var(--coral-dim); }
+.bg-teal { background-color: var(--teal); }
+
+.text-navy { color: var(--navy); }
+.text-navy-deep { color: var(--navy-deep); }
+.text-paper { color: var(--paper); }
+.text-paper-dim { color: var(--paper-dim); }
+.text-slate { color: var(--slate); }
+.text-slate-dim { color: var(--slate-dim); }
+.text-ink { color: var(--ink); }
+.text-coral { color: var(--coral); }
+.text-coral-dim { color: var(--coral-dim); }
+.text-teal { color: var(--teal); }
+
+.border-line-dark { border-color: var(--line-dark); }
+.border-line-light { border-color: var(--line-light); }
+
+/* Compatibility aliases */
+.bg-ink-navy { background-color: #0b1b2e; }
+.bg-ink-navy-card { background-color: #071522; }
+.bg-ink-navy-elevated { background-color: #122336; }
+.bg-slate-blue { background-color: #8b97a8; }
+.bg-signal-red { background-color: #e8563c; }
+.hover\:bg-signal-red-hover:hover { background-color: #f0664b; }
+.bg-wave-teal { background-color: #2ba89c; }
+.bg-cloud-white { background-color: #f4f1ea; }
+
+.text-ink-navy { color: #0b1b2e; }
+.text-slate-blue { color: #8b97a8; }
+.text-slate-blue-light { color: #8b97a8; }
+.text-signal-red { color: #e8563c; }
+.text-wave-teal { color: #2ba89c; }
+.text-cloud-white { color: #f4f1ea; }
+.text-charcoal { color: #1c2430; }
+
+/* Signature Hero Transformation Animation */
+@keyframes docFade {
+  0%, 38% { opacity: 1; transform: scale(1); }
+  50%, 88% { opacity: 0; transform: scale(0.97); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
-.bg-ink-navy-card {
-  background-color: #1D3144;
+@keyframes cleanFade {
+  0%, 38% { opacity: 0; transform: scale(1.03); }
+  50%, 88% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.03); }
 }
 
-.bg-ink-navy-elevated {
-  background-color: #233B52;
+.animate-doc-fade {
+  animation: docFade 6s ease-in-out infinite;
 }
 
-.bg-slate-blue {
-  background-color: #688CA5;
-}
-
-.bg-signal-red {
-  background-color: #E84855;
-}
-
-.hover\:bg-signal-red-hover:hover {
-  background-color: #D63946;
-}
-
-.bg-wave-teal {
-  background-color: #48C3B5;
-}
-
-.bg-cloud-white {
-  background-color: #F7F9FB;
-}
-
-.text-ink-navy {
-  color: #162737;
-}
-
-.text-slate-blue {
-  color: #688CA5;
-}
-
-.text-slate-blue-light {
-  color: #8EAEC6;
-}
-
-.text-signal-red {
-  color: #E84855;
-}
-
-.text-wave-teal {
-  color: #48C3B5;
-}
-
-.text-cloud-white {
-  color: #F7F9FB;
-}
-
-.text-charcoal {
-  color: #222E3A;
-}
-
-.border-slate-blue-muted {
-  border-color: rgba(104, 140, 165, 0.2);
-}
-
-.border-slate-blue-active {
-  border-color: rgba(104, 140, 165, 0.4);
+.animate-clean-fade {
+  animation: cleanFade 6s ease-in-out infinite;
 }
 
 /* Custom scrollbar */
@@ -136,23 +160,19 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #162737;
+  background: var(--navy);
 }
 
-html.light ::-webkit-scrollbar-track {
-  background: #F7F9FB;
+html:not(.dark) ::-webkit-scrollbar-track {
+  background: var(--paper-dim);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #233B52;
+  background: var(--slate-dim);
   border-radius: 9999px;
 }
 
-html.light ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
-}
-
 ::-webkit-scrollbar-thumb:hover {
-  background: #688CA5;
+  background: var(--coral);
 }
 
