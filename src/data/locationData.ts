@@ -568,8 +568,214 @@ export const COUNTRIES_AND_CITIES: CountryOption[] = [
         prefix: 'CMRJ-PL',
       }
     ]
+  },
+  {
+    code: 'PK',
+    name: 'Pakistan',
+    flag: '🇵🇰',
+    cities: [
+      {
+        id: 'pk-lhr',
+        name: 'Lahore',
+        stateOrRegion: 'Punjab',
+        countryCode: 'PK',
+        popularAreas: ['Niaz Beg / Thokar Niaz Baig', 'Gulberg', 'Model Town', 'DHA Lahore', 'Johar Town', 'Mall Road & Civic Center', 'Anarkali & Walled City'],
+        defaultArea: 'Niaz Beg & Thokar Niaz Baig',
+        defaultStreet: 'Multan Road / Main Bazaar, Niaz Beg',
+        portalName: 'Local Government & Community Development Department Punjab (LG&CDD)',
+        portalUrl: 'https://lgcd.punjab.gov.pk',
+        governingBody: 'Metropolitan Corporation Lahore (MCL) & Punjab Local Government Board',
+        domain: 'lgcd.punjab.gov.pk',
+        prefix: 'MCL-PLGA',
+      },
+      {
+        id: 'pk-isb',
+        name: 'Islamabad',
+        stateOrRegion: 'Islamabad Capital Territory',
+        countryCode: 'PK',
+        popularAreas: ['Sector F-6 / Super Market', 'Sector F-7 / Jinnah Super', 'Sector G-9 / Karachi Company', 'Blue Area', 'Sector F-10', 'Sector I-8'],
+        defaultArea: 'Blue Area & Sector F-6',
+        defaultStreet: 'Jinnah Avenue, Blue Area',
+        portalName: 'Capital Development Authority (CDA) & Municipal Administration',
+        portalUrl: 'https://www.cda.gov.pk',
+        governingBody: 'Capital Development Authority (CDA) & Metropolitan Corporation Islamabad',
+        domain: 'cda.gov.pk',
+        prefix: 'CDA-ORD',
+      },
+      {
+        id: 'pk-khi',
+        name: 'Karachi',
+        stateOrRegion: 'Sindh',
+        countryCode: 'PK',
+        popularAreas: ['Saddar / Civic Centre', 'Clifton & Defence (DHA)', 'Gulshan-e-Iqbal', 'North Nazimabad', 'PECHS', 'Korangi'],
+        defaultArea: 'Saddar & Civic Centre',
+        defaultStreet: 'M.A. Jinnah Road, Saddar',
+        portalName: 'Local Government Department Government of Sindh & KMC',
+        portalUrl: 'https://sindh.gov.pk',
+        governingBody: 'Karachi Metropolitan Corporation (KMC) & Sindh Local Government',
+        domain: 'sindh.gov.pk',
+        prefix: 'KMC-RES',
+      },
+      {
+        id: 'pk-rwp',
+        name: 'Rawalpindi',
+        stateOrRegion: 'Punjab',
+        countryCode: 'PK',
+        popularAreas: ['Saddar Rawalpindi', 'Satellite Town', 'Bahria Town', 'Murree Road / Raja Bazaar', 'Chaklala'],
+        defaultArea: 'Saddar & Murree Road',
+        defaultStreet: 'Liaquat Road / Murree Road',
+        portalName: 'Rawalpindi Municipal Corporation & Punjab LGCDD',
+        portalUrl: 'https://lgcd.punjab.gov.pk',
+        governingBody: 'Rawalpindi Municipal Corporation (RMC)',
+        domain: 'lgcd.punjab.gov.pk',
+        prefix: 'RMC-ORD',
+      }
+    ]
   }
 ];
+
+export function getCountryFlag(countryCode: string): string {
+  const codePoints = countryCode
+    .toUpperCase()
+    .split('')
+    .map((char) => 127397 + char.charCodeAt(0));
+  return String.fromCodePoint(...codePoints);
+}
+
+const CUSTOM_CITIES_STORAGE_KEY = 'civicpulse_custom_cities_v1';
+
+export function loadCustomCitiesFromStorage(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = localStorage.getItem(CUSTOM_CITIES_STORAGE_KEY);
+    if (!raw) return;
+    const list = JSON.parse(raw) as { countryCode: string; countryName: string; city: CityOption }[];
+    for (const item of list) {
+      registerDetectedLocationInternal(item.countryCode, item.countryName, item.city, false);
+    }
+  } catch (e) {
+    console.warn('Failed to load custom cities from storage:', e);
+  }
+}
+
+function saveCustomCitiesToStorage(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const customList: { countryCode: string; countryName: string; city: CityOption }[] = [];
+    for (const country of COUNTRIES_AND_CITIES) {
+      for (const city of country.cities) {
+        if (city.id.startsWith('geo-') || city.id.startsWith('custom-')) {
+          customList.push({
+            countryCode: country.code,
+            countryName: country.name,
+            city,
+          });
+        }
+      }
+    }
+    localStorage.setItem(CUSTOM_CITIES_STORAGE_KEY, JSON.stringify(customList));
+  } catch (e) {
+    console.warn('Failed to save custom cities to storage:', e);
+  }
+}
+
+function registerDetectedLocationInternal(
+  countryCode: string,
+  countryName: string,
+  cityData: CityOption,
+  persist = true
+): { country: CountryOption; city: CityOption } {
+  const normCode = (countryCode || 'US').toUpperCase();
+  let country = COUNTRIES_AND_CITIES.find((c) => c.code === normCode);
+
+  if (!country) {
+    country = {
+      code: normCode,
+      name: countryName || normCode,
+      flag: getCountryFlag(normCode),
+      cities: [],
+    };
+    COUNTRIES_AND_CITIES.push(country);
+  }
+
+  // Check if city already exists in country
+  const existingIndex = country.cities.findIndex(
+    (c) =>
+      c.id === cityData.id ||
+      c.name.toLowerCase().trim() === cityData.name.toLowerCase().trim()
+  );
+
+  if (existingIndex >= 0) {
+    // Merge / update existing city
+    const existing = country.cities[existingIndex];
+    const merged: CityOption = {
+      ...existing,
+      ...cityData,
+      popularAreas: Array.from(
+        new Set([...(existing.popularAreas || []), ...(cityData.popularAreas || [])])
+      ),
+    };
+    country.cities[existingIndex] = merged;
+    if (persist) saveCustomCitiesToStorage();
+    return { country, city: merged };
+  } else {
+    // Prepend so the newly detected location appears right at the top of the municipality dropdown
+    country.cities.unshift(cityData);
+    if (persist) saveCustomCitiesToStorage();
+    return { country, city: cityData };
+  }
+}
+
+export function registerDetectedLocation(info: {
+  countryCode?: string;
+  countryName?: string;
+  cityName: string;
+  stateOrRegion?: string;
+  neighborhood?: string;
+  street?: string;
+  portalName?: string;
+  portalUrl?: string;
+  governingBody?: string;
+  domain?: string;
+  prefix?: string;
+}): { country: CountryOption; city: CityOption } {
+  const normCountryCode = (info.countryCode || 'US').toUpperCase();
+  const rawCityName = (info.cityName || 'Local City').trim();
+  const safeCityId = `geo-${normCountryCode.toLowerCase()}-${rawCityName.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
+  const stateOrRegion = info.stateOrRegion || '';
+  const defaultArea = info.neighborhood || 'Central District';
+  const defaultStreet = info.street || `${defaultArea}, ${rawCityName}`;
+
+  const cleanPrefix = info.prefix || `${rawCityName.slice(0, 3).toUpperCase()}-ORD`;
+  const cleanBody = info.governingBody || `${rawCityName} City Council & Municipal Commission`;
+  const cleanPortal = info.portalName || `${rawCityName} Official Transparency Portal`;
+  const cleanDomain = info.domain || `${rawCityName.toLowerCase().replace(/[^a-z0-9]/g, '')}.gov`;
+  const cleanUrl = info.portalUrl || `https://${cleanDomain}`;
+
+  const popularAreas = info.neighborhood ? [info.neighborhood] : ['Downtown', 'Central District'];
+
+  const cityObj: CityOption = {
+    id: safeCityId,
+    name: rawCityName,
+    stateOrRegion,
+    countryCode: normCountryCode,
+    popularAreas,
+    defaultArea,
+    defaultStreet,
+    portalName: cleanPortal,
+    portalUrl: cleanUrl,
+    governingBody: cleanBody,
+    domain: cleanDomain,
+    prefix: cleanPrefix,
+  };
+
+  return registerDetectedLocationInternal(
+    normCountryCode,
+    info.countryName || normCountryCode,
+    cityObj,
+    true
+  );
+}
 
 export function findCityById(cityId: string): CityOption | undefined {
   for (const country of COUNTRIES_AND_CITIES) {
@@ -580,5 +786,37 @@ export function findCityById(cityId: string): CityOption | undefined {
 }
 
 export function findCountryByCode(countryCode: string): CountryOption | undefined {
-  return COUNTRIES_AND_CITIES.find((c) => c.code === countryCode);
+  return COUNTRIES_AND_CITIES.find((c) => c.code === (countryCode || '').toUpperCase());
 }
+
+export function getAllCountries(): CountryOption[] {
+  return COUNTRIES_AND_CITIES;
+}
+
+/**
+ * Returns neighboring or alternate covered jurisdictions within the same country or nearby
+ */
+export function getNeighboringJurisdictions(countryCode: string, currentCityId?: string): CityOption[] {
+  const country = findCountryByCode(countryCode) || COUNTRIES_AND_CITIES[0];
+  return country.cities.filter((c) => c.id !== currentCityId && !c.id.startsWith('custom-'));
+}
+
+/**
+ * Checks if a city has standard pre-indexed official municipal data coverage in CivicSignal
+ */
+export function isCityDirectlyCovered(cityName: string, countryCode?: string): boolean {
+  if (!cityName) return true;
+  const norm = cityName.toLowerCase().trim();
+  const country = countryCode ? findCountryByCode(countryCode) : null;
+  const searchPool = country ? country.cities : COUNTRIES_AND_CITIES.flatMap((c) => c.cities);
+
+  return searchPool.some(
+    (c) =>
+      !c.id.startsWith('geo-') &&
+      !c.id.startsWith('custom-') &&
+      (c.name.toLowerCase() === norm ||
+        c.name.toLowerCase().includes(norm) ||
+        norm.includes(c.name.toLowerCase()))
+  );
+}
+

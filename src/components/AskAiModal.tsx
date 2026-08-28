@@ -7,6 +7,7 @@ import {
   Building2 
 } from 'lucide-react';
 import { CivicDecision, ChatMessage } from '../types';
+import { trackAskAiQuery } from '../utils/analytics';
 
 interface AskAiModalProps {
   decision: CivicDecision | null;
@@ -54,6 +55,8 @@ export const AskAiModal: React.FC<AskAiModalProps> = ({
   const handleSend = async (questionText: string) => {
     const q = questionText || inputQuestion;
     if (!q.trim() || loading) return;
+
+    trackAskAiQuery(decision.id, q.trim().length);
 
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,

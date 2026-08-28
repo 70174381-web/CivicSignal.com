@@ -11,6 +11,7 @@ import {
   AlertTriangle 
 } from 'lucide-react';
 import { CivicDecision } from '../types';
+import { trackDocumentAnalysis, trackEvent } from '../utils/analytics';
 
 interface DocumentAnalyzerModalProps {
   isOpen: boolean;
@@ -100,6 +101,9 @@ export const DocumentAnalyzerModal: React.FC<DocumentAnalyzerModalProps> = ({
       setErrorMsg('Please provide a URL to an official city portal agenda.');
       return;
     }
+
+    const docLength = activeTab === 'pdf' ? (selectedFile?.size || 0) : (activeTab === 'url' ? inputUrl.length : inputText.length);
+    trackDocumentAnalysis(activeTab === 'text' ? 'paste' : activeTab, docLength);
 
     setLoading(true);
     setErrorMsg(null);

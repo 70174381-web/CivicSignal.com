@@ -22,6 +22,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const [activeState, setActiveState] = useState<'dense' | 'clean'>('dense');
   const [reducedMotion, setReducedMotion] = useState(false);
 
+  // Sync with newly detected or updated address
+  useEffect(() => {
+    if (currentAddress) {
+      setAddressInput(currentAddress);
+    }
+  }, [currentAddress]);
+
   // Check prefers-reduced-motion
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');

@@ -258,7 +258,7 @@ export const DecisionCard: React.FC<DecisionCardProps> = ({
           <div className="flex flex-col gap-3 pt-3.5 border-t border-[var(--line-light)] dark:border-[var(--line-dark)]">
             {/* Official Source Link Card */}
             <div className="bg-[#f4f1ea] dark:bg-[#0b1b2e] border border-[var(--line-light)] dark:border-[var(--line-dark)] rounded p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-start sm:items-center gap-2.5">
+              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                 {decision.source.type === 'meeting_video' ? (
                   <div className="p-1.5 rounded bg-[#2ba89c]/15 text-[#2ba89c] shrink-0">
                     <Video className="w-4 h-4" />
@@ -268,18 +268,28 @@ export const DecisionCard: React.FC<DecisionCardProps> = ({
                     <FileText className="w-4 h-4" />
                   </div>
                 )}
-                <div className="text-xs font-inter">
+                <div className="text-xs font-inter min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono font-semibold text-[#2ba89c] text-[11px]">
                       {getSourceTypeLabel(decision.source.type)}
                     </span>
-                    <span className="text-[#5c6b7f] dark:text-[#8b97a8] text-[11px]">
-                      {decision.source.portalName}
+                    {decision.source.displayLocationText && (
+                      <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#2ba89c]/20 text-[#2ba89c] border border-[#2ba89c]/30">
+                        {decision.source.displayLocationText}
+                      </span>
+                    )}
+                    <span className="text-[#5c6b7f] dark:text-[#8b97a8] text-[11px] font-mono">
+                      {decision.source.sourceDomain || 'Official Government Portal'}
                     </span>
                   </div>
-                  <div className="text-[#1c2430] dark:text-[#8b97a8] text-[11px] truncate max-w-[280px] sm:max-w-[420px] font-mono mt-0.5">
+                  <div className="text-[#1c2430] dark:text-[#8b97a8] text-[11px] truncate max-w-[280px] sm:max-w-[420px] font-mono mt-0.5" title={decision.source.title}>
                     {decision.source.title}
                   </div>
+                  {decision.source.linkAccuracyNote && (
+                    <div className="text-[#2ba89c] text-[10px] font-mono mt-0.5 flex items-center gap-1">
+                      <span>{decision.source.linkAccuracyNote}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -288,10 +298,10 @@ export const DecisionCard: React.FC<DecisionCardProps> = ({
                 href={decision.source.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#2ba89c] hover:bg-[#259388] text-[#071522] font-inter text-xs font-semibold rounded transition-colors shrink-0 cursor-pointer"
-                title={`Open official record at ${decision.source.url}`}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#2ba89c] hover:bg-[#259388] text-[#071522] font-inter text-xs font-semibold rounded transition-colors shrink-0 cursor-pointer shadow-xs"
+                title={`Open official record at verified primary source: ${decision.source.url}`}
               >
-                <span>Official PDF / Video</span>
+                <span>Read Official Document</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>

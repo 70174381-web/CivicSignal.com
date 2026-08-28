@@ -4,10 +4,10 @@ import {
   FileSearch, 
   Compass, 
   Layers, 
-  Sun,
-  Moon,
-  Sparkles,
-  ListOrdered,
+  Sun, 
+  Moon, 
+  Sparkles, 
+  ListOrdered, 
   ChevronDown
 } from 'lucide-react';
 import { CivicSignalLogo } from './CivicSignalLogo';

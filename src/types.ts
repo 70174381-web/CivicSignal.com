@@ -20,7 +20,15 @@ export type DecisionStatus = 'approved' | 'proposed' | 'public_comment' | 'in_co
 
 export interface OfficialSource {
   title: string;
-  url: string;
+  url: string; // Deterministically constructed and validated deep link or base doc URL
+  sourceBaseUrl?: string; // Verified base URL stored at ingestion time (separate from LLM output)
+  sourcePage?: number; // Integer: Page number in PDF/document where item appears (1-indexed)
+  sourceTimestampSeconds?: number; // Integer: Seconds into meeting video/audio where item appears
+  documentPageCount?: number; // Integer: Total page count if known
+  sourceItemIdentifier?: string; // e.g. "Item #14", "Section 3.2"
+  linkAccuracyNote?: string; // Plain-text explanation of link target (e.g. "→ view original agenda, p.12")
+  displayLocationText?: string; // e.g. "Page 12", "Timestamp 14:32"
+  isDeepLinked?: boolean; // True if deep-linked to exact page/timestamp, false if base doc fallback
   type: 'agenda_pdf' | 'meeting_video' | 'ordinance_doc' | 'minutes' | 'portal_legistar' | 'staff_report' | 'planning_doc';
   portalName: string;
   publicationDate: string;
@@ -84,6 +92,12 @@ export interface UserCivicProfile {
   statusFilter: DecisionStatus | 'all';
   searchQuery: string;
   language?: string;
+  latitude?: number;
+  longitude?: number;
+  isAutoDetected?: boolean;
+  detectedAt?: string;
+  accuracyMeters?: number;
+  locationSource?: 'gps' | 'ip' | 'cached' | 'manual';
 }
 
 export interface PublicCommentDraft {

@@ -8,6 +8,7 @@ import {
   Mic 
 } from 'lucide-react';
 import { CivicDecision, PublicCommentDraft } from '../types';
+import { trackPublicCommentDrafted, trackEvent } from '../utils/analytics';
 
 interface PublicCommentModalProps {
   decision: CivicDecision | null;
@@ -46,6 +47,7 @@ export const PublicCommentModal: React.FC<PublicCommentModalProps> = ({
       const data = await res.json();
       if (data.draft) {
         setDraft(data.draft);
+        trackPublicCommentDrafted(decision.id, 'constructive', stance);
       }
     } catch (err) {
       console.error(err);
@@ -57,6 +59,7 @@ export const PublicCommentModal: React.FC<PublicCommentModalProps> = ({
   const copySubject = () => {
     if (!draft) return;
     navigator.clipboard.writeText(draft.subject);
+    trackEvent('copy_comment_subject', { decision_id: decision.id });
     setCopiedSubject(true);
     setTimeout(() => setCopiedSubject(false), 2000);
   };
@@ -64,6 +67,7 @@ export const PublicCommentModal: React.FC<PublicCommentModalProps> = ({
   const copyBody = () => {
     if (!draft) return;
     navigator.clipboard.writeText(draft.body);
+    trackEvent('copy_comment_body', { decision_id: decision.id });
     setCopiedBody(true);
     setTimeout(() => setCopiedBody(false), 2000);
   };

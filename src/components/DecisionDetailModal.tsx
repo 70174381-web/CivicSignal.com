@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   X, 
   ExternalLink, 
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { CivicDecision } from '../types';
 import { exportDecisionToPdf } from '../utils/pdfExport';
+import { trackDecisionView, trackDecisionExportPdf, trackEvent } from '../utils/analytics';
 
 interface DecisionDetailModalProps {
   decision: CivicDecision | null;
@@ -39,6 +40,18 @@ export const DecisionDetailModal: React.FC<DecisionDetailModalProps> = ({
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [pdfSuccessToast, setPdfSuccessToast] = useState(false);
 
+  useEffect(() => {
+    if (decision) {
+      trackDecisionView({
+        id: decision.id,
+        title: decision.title,
+        category: decision.category,
+        decisionNumber: decision.decisionNumber,
+        city: decision.location.city,
+      });
+    }
+  }, [decision]);
+
   if (!decision) return null;
 
   const getSourceTypeLabel = (type: string) => {
@@ -55,6 +68,10 @@ export const DecisionDetailModal: React.FC<DecisionDetailModalProps> = ({
   const handleShare = () => {
     const textToCopy = `${decision.title}\n\nSummary:\n${decision.plainEnglishSummary}\n\nOfficial Source: ${decision.source.url}`;
     navigator.clipboard.writeText(textToCopy);
+    trackEvent('share_civic_decision', {
+      decision_id: decision.id,
+      decision_number: decision.decisionNumber,
+    });
     setCopiedToast(true);
     setTimeout(() => setCopiedToast(false), 2000);
   };
@@ -65,6 +82,11 @@ export const DecisionDetailModal: React.FC<DecisionDetailModalProps> = ({
 
     try {
       exportDecisionToPdf(decision);
+      trackDecisionExportPdf({
+        id: decision.id,
+        title: decision.title,
+        decisionNumber: decision.decisionNumber,
+      });
       setPdfSuccessToast(true);
       setTimeout(() => setPdfSuccessToast(false), 2500);
     } catch (err) {
@@ -328,9 +350,16 @@ export const DecisionDetailModal: React.FC<DecisionDetailModalProps> = ({
                   <FileText className="w-6 h-6" />
                 )}
               </div>
-              <div className="space-y-1">
-                <div className="text-[11px] font-poppins font-bold uppercase tracking-wider text-[#536B82] dark:text-[#8EAEC6]">
-                  {getSourceTypeLabel(decision.source.type)}
+              <div className="space-y-1 flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[11px] font-poppins font-bold uppercase tracking-wider text-[#536B82] dark:text-[#8EAEC6]">
+                    {getSourceTypeLabel(decision.source.type)}
+                  </span>
+                  {decision.source.displayLocationText && (
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#48C3B5]/20 text-[#48C3B5] border border-[#48C3B5]/30">
+                      {decision.source.displayLocationText}
+                    </span>
+                  )}
                 </div>
                 <h5 className="font-poppins text-base font-bold text-[#162737] dark:text-[#F7F9FB] leading-snug">
                   {decision.source.title}
@@ -338,22 +367,30 @@ export const DecisionDetailModal: React.FC<DecisionDetailModalProps> = ({
                 <p className="font-inter text-xs text-[#536B82] dark:text-[#8EAEC6]">
                   Official Repository: <strong className="text-[#162737] dark:text-[#F7F9FB] font-semibold">{decision.source.portalName}</strong>
                 </p>
+                {decision.source.linkAccuracyNote && (
+                  <p className="font-mono text-xs text-[#48C3B5] pt-0.5">
+                    {decision.source.linkAccuracyNote}
+                  </p>
+                )}
               </div>
             </div>
 
             <div className="pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#688CA5]/20">
-              <span className="text-xs text-[#536B82] dark:text-[#8EAEC6] font-normal">
-                Direct link verified against official repository records
-              </span>
+              <div className="text-xs text-[#536B82] dark:text-[#8EAEC6] font-inter">
+                <span>Direct deep-link to primary government registry: </span>
+                <span className="font-mono font-semibold text-[#162737] dark:text-[#F7F9FB]">{decision.source.sourceDomain || decision.source.portalName}</span>
+              </div>
               <a
                 id="modal-official-source-link"
                 href={decision.source.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#48C3B5] hover:bg-[#36B4A6] text-[#162737] font-poppins text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer shrink-0 shadow-md hover:scale-102"
+                title={`Open official primary document at ${decision.source.url}`}
               >
-                <span>Official PDF / Video</span>
-                <ExternalLink className="w-4 h-4" />
+                <FileText className="w-4 h-4 text-[#162737]" />
+                <span>Read Official Document</span>
+                <ExternalLink className="w-3.5 h-3.5 text-[#162737]" />
               </a>
             </div>
           </div>
@@ -362,6 +399,19 @@ export const DecisionDetailModal: React.FC<DecisionDetailModalProps> = ({
         {/* Modal Footer Actions */}
         <div className="p-4 sm:p-5 bg-[#F4F7F9] dark:bg-[#162737] border-t border-[#688CA5]/20 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 w-full sm:w-auto flex-wrap">
+            {/* Direct Official Document Deep Link in Footer */}
+            <a
+              id="footer-read-official-doc-btn"
+              href={decision.source.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-[#162737] hover:bg-[#233B52] text-[#48C3B5] hover:text-[#36B4A6] rounded-xl border border-[#48C3B5]/50 font-poppins text-xs font-bold uppercase tracking-wider transition-all cursor-pointer shadow-xs hover:scale-102"
+              title={`Read primary official record at ${decision.source.url}`}
+            >
+              <ExternalLink className="w-4 h-4 text-[#48C3B5]" />
+              <span>Read Official Document</span>
+            </a>
+
             {/* Ask AI */}
             <button
               id="detail-ask-ai-btn"
