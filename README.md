@@ -5,8 +5,8 @@
 ██╔════╝██║██║   ██║██║██╔════╝██╔════╝██║██╔════╝ ████╗  ██║██╔══██╗██║
 ██║     ██║██║   ██║██║██║     ███████╗██║██║  ███╗██╔██╗ ██║███████║██║
 ██║     ██║╚██╗ ██╔╝██║██║     ╚════██║██║██║   ██║██║╚██╗██║██╔══██║██║
-     ╚██████╗██║ ╚████╔╝ ██║╚██████╗███████║██║╚██████╔╝██║ ╚████║██║  ██║███████╗
-      ╚═════╝╚═╝  ╚═══╝  ╚═╝ ╚═════╝╚══════╝╚═╝ ╚═════╝ ╚═╝  ╚═══╝╚═╝  ╚═╝╚══════╝
+    ╚██████╗██║ ╚████╔╝ ██║╚██████╗███████║██║╚██████╔╝██║ ╚████║██║  ██║███████╗
+     ╚═════╝╚═╝  ╚═══╝  ╚═╝ ╚═════╝╚══════╝╚═╝ ╚═════╝ ╚═╝  ╚═══╝╚═╝  ╚═╝╚══════╝
 ```
 
 ### 🏛️ &nbsp; Local government decisions, translated into plain English
@@ -183,27 +183,21 @@ flowchart LR
     B --> C[🗣️ Plain-English<br/>summary]
     C --> D[📰 Your<br/>personalized feed]
     C --> E[🔗 Link to<br/>original source]
-    style A fill:#e8f0fe,stroke:#4285f4
-    style B fill:#f3e8fd,stroke:#8e75b2
-    style C fill:#e6f4ea,stroke:#34a853
-    style D fill:#fef7e0,stroke:#fbbc04
-    style E fill:#fce8e6,stroke:#ea4335
 ```
 
 ### A day in the life of a reader
 
 ```mermaid
-journey
-    title Staying informed with CivicSignal
-    section Morning
-      Open the feed: 5: Resident
-      Read a plain-English summary: 5: Resident
-    section Checking the facts
-      Click through to the source: 4: Resident
-      Confirm the details: 5: Resident
-    section Taking action
-      Spot an upcoming hearing: 5: Resident
-      Show up and speak: 5: Resident
+sequenceDiagram
+    actor R as Resident
+    participant C as CivicSignal
+    participant S as Original source
+    R->>C: Open the feed
+    C-->>R: Plain-English summaries
+    R->>S: Click through to verify
+    S-->>R: Full official record
+    R->>C: Spot an upcoming hearing
+    C-->>R: Date and details
 ```
 
 ---
